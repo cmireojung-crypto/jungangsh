@@ -227,7 +227,7 @@
                     </button>
                 </div>
                 <p class="text-[11px] text-emerald-800">
-                    * 저장된 웹 앱 URL이 표시됩니다. 버전이 변경된 경우 새 주소를 넣고 <strong>[연결 및 불러오기]</strong>를 눌러주세요.
+                    * 저장된 웹 앱 URL이 자동으로 표시됩니다. 버전을 변경했거나 새 주소로 연결하려면 주소를 확인한 뒤 <strong>[연결 및 불러오기]</strong>를 눌러주세요.
                 </p>
             </div>
 
@@ -276,6 +276,48 @@
     </div>
 </div>
 
+<!-- SIMULTANEOUS EDIT CONFLICT & MERGE MODAL -->
+<div id="conflictModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300">
+        <div class="bg-amber-600 text-white px-5 py-3.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                <h3 class="font-bold text-sm">구글 시트 동시 수정 감지 — 저장 일시 차단</h3>
+            </div>
+            <button type="button" onclick="closeConflictModal()" class="text-amber-100 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <div class="p-5 space-y-3.5 text-xs text-slate-700">
+            <p class="leading-relaxed font-semibold text-slate-900">
+                현재 화면을 불러온 이후 다른 사용자가 구글 시트(<span id="conflictFileName" class="text-amber-700 font-bold">작업환경측정 일정표</span>)를 먼저 수정하여 <span class="text-rose-600 underline">덮어쓰기 방지를 위해 저장이 차단</span>되었습니다.
+            </p>
+            <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] space-y-1 text-amber-950">
+                <div class="font-bold flex items-center text-amber-800">
+                    <i class="fa-solid fa-shield-halved mr-1.5"></i> 안전 병합 안내
+                </div>
+                <div>• <strong class="text-rose-700">중복 충돌 칸</strong>: 다른 팀원이 먼저 수정한 최신 구글 시트 내용으로 우선 반영됩니다.</div>
+                <div>• <strong class="text-emerald-700">비충돌 칸</strong>: 내가 새로 입력한 고유 일정은 그대로 안전하게 유지됩니다.</div>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">외부 변경 및 중복 감지 내역 (<span id="conflictCount" class="text-rose-600 font-extrabold">0</span>건)</label>
+                <div id="conflictList" class="max-h-48 overflow-y-auto custom-scrollbar border border-slate-200 rounded-lg p-2.5 bg-slate-50 space-y-1.5 text-[11px]"></div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
+                <button type="button" onclick="closeConflictModal()" class="px-3.5 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition">
+                    취소 (저장 안 함)
+                </button>
+                <button type="button" onclick="confirmAndSaveAfterMerge()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold shadow transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-code-merge"></i>
+                    <span>최신 시트 반영 후 안전 저장</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ANDROID APK & MOBILE APP INSTALL GUIDE MODAL -->
 <div id="apkGuideModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
@@ -301,30 +343,31 @@
                     팀원 배포 전 꿀팁 (웹 앱 URL 자동 내장)
                 </div>
                 <p class="text-[11px] text-indigo-900">
-                    HTML 파일 상단의 <code>DEFAULT_GOOGLE_SCRIPT_URL = ""</code> 항목에 배포된 웹 앱 URL을 미리 적어두면, 팀원들이 앱을 열자마자 주소가 자동 표시되어 <strong>[연결 및 불러오기]</strong> 한 번으로 바로 연결됩니다.
+                    HTML 파일 상단의 <code>DEFAULT_GOOGLE_SCRIPT_URL = ""</code> 항목에 배포된 웹 앱 URL을 미리 적어두면, 팀원들이 앱을 설치하자마자 별도 입력 없이 <strong>[연결 및 불러오기]</strong> 버튼만 눌러 즉시 연결할 수 있습니다.
                 </p>
             </div>
 
             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                 <div class="font-bold text-slate-900 text-sm flex items-center">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">1</span>
-                    GitHub Pages로 홈 화면 앱 설치 (갤럭시·아이폰 모두 지원, 추천)
-                </div>
-                <p class="text-[11.5px] text-slate-600">
-                    GitHub Pages에 <code>index.html</code>을 업로드한 뒤 스마트폰 브라우저에서 접속하여 <strong>[공유 / 메뉴] → [홈 화면에 추가]</strong>를 누르면 스토어 심사 없이 바탕화면에 전용 앱 아이콘이 생성됩니다.
-                </p>
-            </div>
-
-            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div class="font-bold text-slate-900 text-sm flex items-center">
-                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">2</span>
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">1</span>
                     안드로이드 설치 파일(.APK)로 직접 만들기
                 </div>
                 <ol class="pl-5 list-decimal space-y-1.5 text-[11.5px] text-slate-600">
                     <li>현재 완성된 HTML 파일을 다운로드하여 파일명을 <code>index.html</code>로 저장합니다.</li>
-                    <li><strong>Website 2 APK Builder</strong>(PC용) 또는 <strong>Capacitor</strong>에서 <code>index.html</code>을 지정해 <code>.apk</code> 파일로 패키징합니다.</li>
-                    <li>생성된 <code>.apk</code> 파일을 카카오톡 등으로 팀원들에게 전달해 설치할 수 있습니다.</li>
+                    <li>무료 변환 프로그램인 <strong>Website 2 APK Builder</strong>(PC용) 또는 <strong>Capacitor</strong>에서 <code>Local HTML Website</code>를 선택하고 <code>index.html</code>이 들어있는 폴더를 지정합니다.</li>
+                    <li>앱 이름(예: <code>측정팀 일정표</code>)과 아이콘을 지정한 뒤 <strong>[Generate APK]</strong>를 누르면 <code>.apk</code> 설치 파일이 생성됩니다.</li>
+                    <li>생성된 <code>.apk</code> 파일을 카카오톡 등으로 팀원들에게 전달해 설치하면 일반 앱과 똑같이 실행됩니다.</li>
                 </ol>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                <div class="font-bold text-slate-900 text-sm flex items-center">
+                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">2</span>
+                    APK 없이 바로 홈 화면 앱으로 설치 (갤럭시·아이폰 모두 지원)
+                </div>
+                <p class="text-[11.5px] text-slate-600">
+                    GitHub Pages나 Netlify에 <code>index.html</code>을 업로드한 뒤 스마트폰 브라우저에서 접속하여 <strong>[공유 / 메뉴] → [홈 화면에 추가]</strong>를 누르면 스토어 심사 없이 바탕화면에 전용 앱 아이콘이 생성됩니다.
+                </p>
             </div>
         </div>
 
@@ -447,49 +490,6 @@
                 </button>
             </div>
         </form>
-    </div>
-</div>
-
-<!-- GOOGLE SHEET CONFLICT / MERGE MODAL -->
-<div id="conflictModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300">
-        <div class="bg-amber-600 text-white px-5 py-3.5 flex items-center justify-between">
-            <div class="flex items-center space-x-2">
-                <i class="fa-solid fa-triangle-exclamation text-lg"></i>
-                <h3 class="font-bold text-sm">외부 시트 변경 감지 — 덮어쓰기 방지 차단</h3>
-            </div>
-            <button type="button" onclick="closeConflictModal()" class="text-amber-100 hover:text-white transition">
-                <i class="fa-solid fa-xmark text-lg"></i>
-            </button>
-        </div>
-        <div class="p-5 space-y-3.5 text-xs text-slate-700">
-            <p class="leading-relaxed font-semibold text-rose-700">
-                <i class="fa-solid fa-shield-halved mr-1"></i>다른 사용자가 먼저 구글 시트를 수정하여 현재 저장이 중단되었습니다!
-            </p>
-            <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] space-y-1 text-amber-950">
-                <div class="font-bold flex items-center">
-                    <i class="fa-solid fa-circle-info mr-1.5 text-amber-600"></i> 충돌 및 병합 처리 안내
-                </div>
-                <div>• <span class="font-bold text-rose-700">[동일 칸 중복 수정]</span>으로 표시된 칸은 다른 사람의 최신 입력으로 우선 보호됩니다.</div>
-                <div>• 내가 새로 입력한 다른 칸의 일정은 그대로 유지됩니다.</div>
-                <div>• 아래 <strong>[최신 시트 반영(병합) 후 저장]</strong>을 누르면 최신 시트와 합쳐서 안전하게 저장됩니다.</div>
-            </div>
-
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">감지된 외부 변경 내역 (<span id="conflictCount" class="text-rose-600 font-extrabold">0</span>건)</label>
-                <div id="conflictList" class="max-h-48 overflow-y-auto custom-scrollbar border border-slate-200 rounded-lg p-2.5 bg-slate-50 space-y-1.5 text-[11px]"></div>
-            </div>
-
-            <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
-                <button type="button" onclick="closeConflictModal()" class="px-3.5 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition">
-                    취소 (저장 안함)
-                </button>
-                <button type="button" onclick="confirmAndSaveAfterMerge()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold shadow transition flex items-center space-x-1.5">
-                    <i class="fa-solid fa-code-merge"></i>
-                    <span>최신 시트 반영(병합) 후 저장</span>
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -787,7 +787,7 @@
 </div>
 
 <script>
-    // ★ 팀원 배포용 기본 구글 시트 웹 앱 URL (여기에 주소를 미리 적어두면 앱 접속 시 자동 표시됩니다)
+    // ★ 팀원 배포용 기본 구글 시트 웹 앱 URL (여기에 주소를 미리 적어두면 앱 설치 후 바로 자동 연결됩니다)
     const DEFAULT_GOOGLE_SCRIPT_URL = "";
 
     // 복사할 Google Apps Script 코드 (구글 시트 [작업환경측정 일정표] 전용 서버)
@@ -898,21 +898,20 @@ function doPost(e) {
     ];
 
     let teamMembers = [
-        { id: "m_1", name: "신영식", team: "부장", initialTeam: "부장", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_2", name: "강태헌", team: "측정팀", initialTeam: "측정팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_3", name: "오하나", team: "측정팀", initialTeam: "측정팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_4", name: "장승연", team: "측정팀", initialTeam: "측정팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_5", name: "호유라", team: "측정팀", initialTeam: "측정팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_6", name: "한나연", team: "측정팀", initialTeam: "측정팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_7", name: "채정희", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_8", name: "이호준", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_9", name: "정정훈", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_10", name: "이지연", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] },
-        { id: "m_11", name: "정지영", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] }
+        { id: "m_1", name: "신영식", team: "부장", initialTeam: "부장", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_2", name: "강태헌", team: "측정팀", initialTeam: "측정팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_3", name: "오하나", team: "측정팀", initialTeam: "측정팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_4", name: "장승연", team: "측정팀", initialTeam: "측정팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_5", name: "호유라", team: "측정팀", initialTeam: "측정팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_6", name: "한나연", team: "측정팀", initialTeam: "측정팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_7", name: "채정희", team: "CS사업팀", initialTeam: "CS사업팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_8", name: "이호준", team: "CS사업팀", initialTeam: "CS사업팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_9", name: "정정훈", team: "CS사업팀", initialTeam: "CS사업팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_10", name: "이지연", team: "CS사업팀", initialTeam: "CS사업팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] },
+        { id: "m_11", name: "정지영", team: "CS사업팀", initialTeam: "CS사업팀", joinYear: 2026, joinMonth: 1, joinDay: 1, exitYear: null, exitMonth: null, exitDay: null, transfers: [] }
     ];
 
-    const BASE_CURRENT_YEAR = new Date().getFullYear() || 2026;
-    let currentYear = Math.max(2026, BASE_CURRENT_YEAR);
+    let currentYear = new Date().getFullYear() || 2026;
     let currentMonth = new Date().getMonth() + 1;
     const TARGET_SPREADSHEET_TITLE = "작업환경측정 일정표";
 
@@ -922,10 +921,6 @@ function doPost(e) {
     try {
         selectedMyMemberFilter = localStorage.getItem("work_env_my_member_filter") || "ALL";
     } catch (e) {}
-
-    function deepCloneObj(obj) {
-        return JSON.parse(JSON.stringify(obj));
-    }
 
     function formatSheetName(year, month) {
         return `${year}-${String(month).padStart(2, '0')}월`;
@@ -957,43 +952,20 @@ function doPost(e) {
     let monthlyDataStore = {};
     sheetsList.forEach(s => { monthlyDataStore[s] = {}; });
 
-    // 동시 수정 충돌 감지용 기준 스냅샷 및 사용자 수정 추적 Set
+    // 동시 수정 충돌 감지용 기준 스냅샷 및 사용자 수정 추적 키
     let baseSnapshotStore = {};
     let userModifiedKeys = new Set();
 
-    function createBaseSnapshot() {
-        baseSnapshotStore = {};
-        Object.keys(monthlyDataStore).forEach(sName => {
-            baseSnapshotStore[sName] = deepCloneObj(monthlyDataStore[sName] || {});
-        });
-        userModifiedKeys.clear();
-    }
-
-    function isCellDataEqual(ev1, ev2) {
-        if (!ev1 && !ev2) return true;
-        if (!ev1 || !ev2) return false;
-        const items1 = getCellItems(ev1);
-        const items2 = getCellItems(ev2);
-        if (items1.length !== items2.length) return false;
-        for (let i = 0; i < items1.length; i++) {
-            const it1 = items1[i];
-            const it2 = items2[i];
-            if (
-                (it1.text || "") !== (it2.text || "") ||
-                (it1.support || "") !== (it2.support || "") ||
-                (it1.category || "일반") !== (it2.category || "일반") ||
-                Boolean(it1.isSupportLinked) !== Boolean(it2.isSupportLinked) ||
-                Number(it1.equipments?.noise || 0) !== Number(it2.equipments?.noise || 0) ||
-                Number(it1.equipments?.highFlow || 0) !== Number(it2.equipments?.highFlow || 0) ||
-                Number(it1.equipments?.lowFlow || 0) !== Number(it2.equipments?.lowFlow || 0)
-            ) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     const holidaysByYear = {
+        // 2025년 공휴일
+        "2025-1-1": "신정", "2025-1-28": "설날연휴", "2025-1-29": "설날", "2025-1-30": "설날연휴",
+        "2025-3-1": "삼일절", "2025-3-3": "대체공휴일",
+        "2025-5-1": "근로자의날", "2025-5-5": "어린이날·부처님오신날", "2025-5-6": "대체공휴일",
+        "2025-6-6": "현충일", "2025-8-15": "광복절",
+        "2025-10-3": "개천절", "2025-10-5": "추석연휴", "2025-10-6": "추석", "2025-10-7": "추석연휴", "2025-10-8": "대체공휴일", "2025-10-9": "한글날",
+        "2025-12-25": "성탄절",
+
+        // 2026년 공휴일
         "2026-1-1": "신정",
         "2026-2-16": "설날연휴", "2026-2-17": "설날", "2026-2-18": "설날연휴",
         "2026-3-1": "삼일절", "2026-3-2": "대체공휴일",
@@ -1050,7 +1022,7 @@ function doPost(e) {
     }
 
     function ensureYearSheetsExist(year) {
-        if (year < 2026) return;
+        if (year <= 2025) return; // 2025년 이하는 시트 오생성 방지
         for (let m = 1; m <= 12; m++) {
             const sName = formatSheetName(year, m);
             if (!sheetsList.includes(sName)) {
@@ -1070,6 +1042,18 @@ function doPost(e) {
     let scheduleMatrix = {};
     let currentManagingTeam = null;
 
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj || {}));
+    }
+
+    function createBaseSnapshot() {
+        baseSnapshotStore = {};
+        Object.keys(monthlyDataStore).forEach(sName => {
+            baseSnapshotStore[sName] = deepClone(monthlyDataStore[sName] || {});
+        });
+        userModifiedKeys.clear();
+    }
+
     function getCellItems(cellData) {
         if (!cellData) return [];
         if (Array.isArray(cellData.items)) return cellData.items;
@@ -1088,38 +1072,57 @@ function doPost(e) {
         }
     }
 
+    // 연도+월+일 통합 비교 헬퍼 (2026년 10월 입사 시 2027년 1월~9월에도 정상 표시 보장)
+    function toYearMonthNum(year, month) {
+        return (Number(year) || 2026) * 100 + Number(month);
+    }
+
+    function toFullDateNum(year, month, day) {
+        return (Number(year) || 2026) * 10000 + Number(month) * 100 + Number(day);
+    }
+
     function sortMemberTransfers(m) {
         if (!m.transfers || m.transfers.length <= 1) return;
-        m.transfers.sort((a, b) => (a.month * 100 + a.day) - (b.month * 100 + b.day));
+        m.transfers.sort((a, b) => toFullDateNum(a.year || 2026, a.month, a.day) - toFullDateNum(b.year || 2026, b.month, b.day));
     }
 
-    function isMemberActiveInMonth(m, month) {
+    function isMemberActiveInMonth(m, month, year = currentYear) {
         if (!m) return false;
-        if (m.joinMonth && month < m.joinMonth) return false;
-        if (m.exitMonth && month > m.exitMonth) return false;
-        return true;
-    }
-
-    function isMemberActiveOnDate(m, month, day) {
-        if (!m) return false;
+        const targetYM = toYearMonthNum(year, month);
         if (m.joinMonth) {
-            if (month < m.joinMonth) return false;
-            if (month === m.joinMonth && day < m.joinDay) return false;
+            const joinYM = toYearMonthNum(m.joinYear || 2026, m.joinMonth);
+            if (targetYM < joinYM) return false;
         }
         if (m.exitMonth) {
-            if (month > m.exitMonth) return false;
-            if (month === m.exitMonth && day > m.exitDay) return false;
+            const exitYM = toYearMonthNum(m.exitYear || 2026, m.exitMonth);
+            if (targetYM > exitYM) return false;
         }
         return true;
     }
 
-    function getMemberTeamForMonth(m, month) {
+    function isMemberActiveOnDate(m, month, day, year = currentYear) {
+        if (!m) return false;
+        const targetYMD = toFullDateNum(year, month, day);
+        if (m.joinMonth) {
+            const joinYMD = toFullDateNum(m.joinYear || 2026, m.joinMonth, m.joinDay || 1);
+            if (targetYMD < joinYMD) return false;
+        }
+        if (m.exitMonth) {
+            const exitYMD = toFullDateNum(m.exitYear || 2026, m.exitMonth, m.exitDay || 31);
+            if (targetYMD > exitYMD) return false;
+        }
+        return true;
+    }
+
+    function getMemberTeamForMonth(m, month, year = currentYear) {
         if (!m) return "측정팀";
         let currentTeam = m.initialTeam || m.team;
+        const targetYM = toYearMonthNum(year, month);
         if (m.transfers && m.transfers.length > 0) {
             for (let i = 0; i < m.transfers.length; i++) {
                 const t = m.transfers[i];
-                if (month >= t.month) {
+                const tYM = toYearMonthNum(t.year || 2026, t.month);
+                if (targetYM >= tYM) {
                     currentTeam = t.toTeam;
                 }
             }
@@ -1127,13 +1130,15 @@ function doPost(e) {
         return currentTeam;
     }
 
-    function getMemberTeamForDate(m, month, day) {
+    function getMemberTeamForDate(m, month, day, year = currentYear) {
         if (!m) return "측정팀";
         let currentTeam = m.initialTeam || m.team;
+        const targetYMD = toFullDateNum(year, month, day);
         if (m.transfers && m.transfers.length > 0) {
             for (let i = 0; i < m.transfers.length; i++) {
                 const t = m.transfers[i];
-                if (month > t.month || (month === t.month && day >= t.day)) {
+                const tYMD = toFullDateNum(t.year || 2026, t.month, t.day || 1);
+                if (targetYMD >= tYMD) {
                     currentTeam = t.toTeam;
                 }
             }
@@ -1141,18 +1146,18 @@ function doPost(e) {
         return currentTeam;
     }
 
-    function getMembersForMonth(month) {
+    function getMembersForMonth(month, year = currentYear) {
         const teamRank = { "부장": 1, "측정팀": 2, "CS사업팀": 3 };
         const monthMembers = [];
         teamMembers.forEach((m, idx) => {
-            if (isMemberActiveInMonth(m, month)) {
+            if (isMemberActiveInMonth(m, month, year)) {
                 monthMembers.push({ member: m, originalIndex: idx });
             }
         });
 
         monthMembers.sort((a, b) => {
-            const teamA = getMemberTeamForMonth(a.member, month);
-            const teamB = getMemberTeamForMonth(b.member, month);
+            const teamA = getMemberTeamForMonth(a.member, month, year);
+            const teamB = getMemberTeamForMonth(b.member, month, year);
             const rankDiff = (teamRank[teamA] || 9) - (teamRank[teamB] || 9);
             if (rankDiff !== 0) return rankDiff;
             return a.originalIndex - b.originalIndex;
@@ -1161,27 +1166,25 @@ function doPost(e) {
         return monthMembers.map(item => item.member);
     }
 
-    function getMemberNameForMonth(m, monthNum) {
+    function getMemberNameForMonth(m, monthNum, year = currentYear) {
         if (!m) return "";
-        if (m.changeMonth && monthNum < m.changeMonth) {
-            return m.oldName || m.name;
+        if (m.changeMonth) {
+            const targetYM = toYearMonthNum(year, monthNum);
+            const changeYM = toYearMonthNum(m.changeYear || 2026, m.changeMonth);
+            if (targetYM < changeYM) {
+                return m.oldName || m.name;
+            }
         }
         return m.name;
     }
 
-    function getMemberNameForDate(m, monthNum, dayNum) {
+    function getMemberNameForDate(m, monthNum, dayNum, year = currentYear) {
         if (!m) return "";
         if (m.changeMonth) {
-            if (monthNum < m.changeMonth) {
+            const targetYMD = toFullDateNum(year, monthNum, dayNum);
+            const changeYMD = toFullDateNum(m.changeYear || 2026, m.changeMonth, m.changeStartDay || 1);
+            if (targetYMD < changeYMD) {
                 return m.oldName || m.name;
-            } else if (monthNum === m.changeMonth) {
-                if (dayNum < (m.changeStartDay || 1)) {
-                    return m.oldName || m.name;
-                } else {
-                    return m.name;
-                }
-            } else {
-                return m.name;
             }
         }
         return m.name;
@@ -1306,12 +1309,12 @@ function doPost(e) {
             let html = `<th class="freeze-corner-2 p-2 border-r border-b border-slate-500 bg-slate-800 text-center w-16 text-white text-xs font-bold shadow-xs">일자</th>`;
             monthMembers.forEach(m => {
                 const activeName = getMemberNameForMonth(m, currentMonth);
-                const isChangedInCurrentMonth = (m.changeMonth === currentMonth && m.changeStartDay > 1);
+                const isChangedInCurrentMonth = ((m.changeYear || 2026) === currentYear && m.changeMonth === currentMonth && m.changeStartDay > 1);
                 const changeBadge = isChangedInCurrentMonth 
                     ? `<span class="block text-[9.5px] text-amber-300 font-normal mt-0.5">(${m.changeStartDay}일부터 변경)</span>` 
                     : '';
 
-                const recentTransfer = (m.transfers || []).find(t => t.month === currentMonth);
+                const recentTransfer = (m.transfers || []).find(t => (t.year || 2026) === currentYear && t.month === currentMonth);
                 const transferBadge = recentTransfer 
                     ? `<span class="block text-[9.5px] text-emerald-300 font-normal mt-0.5">(${recentTransfer.day}일 이동)</span>` 
                     : '';
@@ -1686,7 +1689,7 @@ function doPost(e) {
                         }
 
                         const titleText = isLinked
-                            ? `[지원] ${ev.parentMember ? ev.parentMember + ' 님 측정 지원' : '측정 지원'}`
+                            ? `[지원] ${ev.parentMember ? ev.parentMember + ' 님 측정 지원' : ''}`
                             : (ev.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '');
 
                         const supportText = hasSupports
@@ -1877,7 +1880,7 @@ function doPost(e) {
                 </button>
             `).join('');
 
-            const recentTransfer = (m.transfers || []).find(t => t.month === currentMonth);
+            const recentTransfer = (m.transfers || []).find(t => (t.year || 2026) === currentYear && t.month === currentMonth);
             const transferBadge = recentTransfer 
                 ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">${recentTransfer.month}월 ${recentTransfer.day}일 이동</span>` 
                 : '';
@@ -1956,8 +1959,10 @@ function doPost(e) {
             name: newName,
             team: currentManagingTeam,
             initialTeam: currentManagingTeam,
+            joinYear: currentYear,
             joinMonth: joinMonth,
             joinDay: joinDay,
+            exitYear: null,
             exitMonth: null,
             exitDay: null,
             transfers: []
@@ -2000,7 +2005,7 @@ function doPost(e) {
         refreshMemberSelectionUI();
         renderAllScheduleViews();
 
-        showToast(`[${currentManagingTeam}] 에 ${newName} 님이 ${joinMonth}월 ${joinDay}일부로 추가되었습니다.`, "success");
+        showToast(`[${currentManagingTeam}] 에 ${newName} 님이 ${currentYear}년 ${joinMonth}월 ${joinDay}일부로 추가되었습니다.`, "success");
     }
 
     let activeTransferMemberName = null;
@@ -2053,20 +2058,23 @@ function doPost(e) {
         const transferMonth = parseInt(document.getElementById('transferMonthSelect').value, 10);
         const transferDay = parseInt(document.getElementById('transferDaySelect').value, 10);
         
+        const prevYear = (transferDay === 1 && transferMonth === 1) ? currentYear - 1 : currentYear;
+        const prevMonth = (transferDay === 1) ? (transferMonth === 1 ? 12 : transferMonth - 1) : transferMonth;
         const fromTeam = (transferDay === 1)
-            ? getMemberTeamForMonth(memberObj, transferMonth - 1)
-            : getMemberTeamForDate(memberObj, transferMonth, transferDay - 1);
+            ? getMemberTeamForMonth(memberObj, prevMonth, prevYear)
+            : getMemberTeamForDate(memberObj, transferMonth, transferDay - 1, currentYear);
         const toTeam = activeTransferTargetTeam;
 
         if (!memberObj.transfers) memberObj.transfers = [];
 
-        const existingIdx = memberObj.transfers.findIndex(t => t.month === transferMonth && t.day === transferDay);
+        const existingIdx = memberObj.transfers.findIndex(t => (t.year || 2026) === currentYear && t.month === transferMonth && t.day === transferDay);
         if (existingIdx >= 0) {
             memberObj.transfers[existingIdx].toTeam = toTeam;
         } else {
             memberObj.transfers.push({
                 fromTeam: fromTeam,
                 toTeam: toTeam,
+                year: currentYear,
                 month: transferMonth,
                 day: transferDay
             });
@@ -2081,7 +2089,7 @@ function doPost(e) {
         refreshMemberSelectionUI();
         renderAllScheduleViews();
 
-        showToast(`${memberObj.name} 님이 [${transferMonth}월 ${transferDay}일] 부로 ${toTeam}(으)로 이동 설정되었습니다.`, "success");
+        showToast(`${memberObj.name} 님이 [${currentYear}년 ${transferMonth}월 ${transferDay}일] 부로 ${toTeam}(으)로 이동 설정되었습니다.`, "success");
     }
 
     let activeDeleteMemberName = null;
@@ -2144,9 +2152,10 @@ function doPost(e) {
         } else {
             const exitMonth = parseInt(document.getElementById('deleteMonthSelect').value, 10);
             const exitDay = parseInt(document.getElementById('deleteDaySelect').value, 10);
+            memberObj.exitYear = currentYear;
             memberObj.exitMonth = exitMonth;
             memberObj.exitDay = exitDay;
-            showToast(`${memberObj.name} 님이 [${exitMonth}월 ${exitDay}일] 부로 퇴사 처리되었습니다.`, "info");
+            showToast(`${memberObj.name} 님이 [${currentYear}년 ${exitMonth}월 ${exitDay}일] 부로 퇴사 처리되었습니다.`, "info");
         }
 
         closeDeleteModal();
@@ -2268,15 +2277,16 @@ function doPost(e) {
         renderTeamHeader();
         refreshMemberSelectionUI();
         renderAllScheduleViews();
+        createBaseSnapshot();
         updateScriptUrlUI();
 
-        // 저장된 주소가 있더라도 입력창에 표시만 하고, 사용자가 직접 [연결 및 불러오기]를 눌러야 진입
+        // 저장된 주소가 있더라도 입력창에 자동 표시만 하고, 사용자가 직접 연결 버튼을 눌러 진입
         openStartupFileModal();
     };
 
     function initTodayMonth() {
         const today = new Date();
-        currentYear = Math.max(2026, today.getFullYear() || 2026);
+        currentYear = today.getFullYear() || 2026;
         const todayMonth = today.getMonth() + 1;
         ensureYearSheetsExist(currentYear);
 
@@ -2284,16 +2294,16 @@ function doPost(e) {
         currentSheetName = formatSheetName(currentYear, todayMonth);
     }
 
+    // 현재 날짜가 20XX년이면 앞(작년), 올해, 뒤(내년) 총 3개년도 표시 + 2025년(이하) 클릭 비활성화
     function renderYearSelector() {
         const select = document.getElementById('yearSelect');
         if (!select) return;
 
-        // 현재 날짜 기준 앞(작년), 올해, 뒤(내년) 총 3개년도 표시
         const baseYear = new Date().getFullYear() || 2026;
         const threeYears = [baseYear - 1, baseYear, baseYear + 1];
 
         select.innerHTML = threeYears.map(y => {
-            const isDisabled = y <= 2025;
+            const isDisabled = (y <= 2025);
             return `<option value="${y}" ${y === currentYear ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}>${y}년${isDisabled ? ' (선택불가)' : ''}</option>`;
         }).join('');
     }
@@ -2301,19 +2311,20 @@ function doPost(e) {
     function switchYear(newYear) {
         const parsedYear = parseInt(newYear, 10);
         if (parsedYear <= 2025) {
+            showToast("2025년은 선택할 수 없습니다.", "error");
             renderYearSelector();
-            showToast("2025년 이전 연도는 선택할 수 없습니다.", "error");
             return;
         }
+
         if (currentSheetName) {
-            monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+            monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
         }
         currentYear = parsedYear;
         ensureYearSheetsExist(currentYear);
 
         const targetSheet = formatSheetName(currentYear, currentMonth);
         currentSheetName = targetSheet;
-        scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName] || {});
+        scheduleMatrix = monthlyDataStore[currentSheetName] || {};
 
         renderYearSelector();
         renderSheetTabs();
@@ -2468,7 +2479,7 @@ function doPost(e) {
 
     function switchSheet(name) {
         if (currentSheetName) {
-            monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+            monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
         }
 
         currentSheetName = name;
@@ -2481,7 +2492,7 @@ function doPost(e) {
         if (!monthlyDataStore[currentSheetName]) {
             monthlyDataStore[currentSheetName] = {};
         }
-        scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName]);
+        scheduleMatrix = monthlyDataStore[currentSheetName];
 
         renderYearSelector();
         renderSheetTabs();
@@ -2750,7 +2761,7 @@ function doPost(e) {
 
             if (eventData.isSupportLinked) {
                 banner?.classList.remove('hidden');
-                if (bannerDesc) bannerDesc.innerText = `[${eventData.parentMember || '주 담당자'}] 님의 일정에 지원으로 자동 연동된 항목입니다. 수정 시 지원 명단에서 분리됩니다.`;
+                if (bannerDesc) bannerDesc.innerText = `[${eventData.parentMember || '담당자'}] 님의 일정에 지원으로 자동 연동된 항목입니다. 수정 시 지원 명단에서 분리됩니다.`;
             } else {
                 banner?.classList.add('hidden');
             }
@@ -2879,13 +2890,14 @@ function doPost(e) {
 
         memberObj.oldName = memberObj.name;
         memberObj.name = newName;
+        memberObj.changeYear = currentYear;
         memberObj.changeMonth = currentMonth;
         memberObj.changeStartDay = effectiveDay;
 
         closeMemberRenameModal();
         renderTeamHeader();
         renderAllScheduleViews();
-        showToast(`${memberObj.oldName} 님의 이름이 [${currentMonth}월 ${effectiveDay}일] 부로 ${newName}(으)로 변경되었습니다.`, "success");
+        showToast(`${memberObj.oldName} 님의 이름이 [${currentYear}년 ${currentMonth}월 ${effectiveDay}일] 부로 ${newName}(으)로 변경되었습니다.`, "success");
     }
 
     function handleSaveCell(e) {
@@ -2931,7 +2943,7 @@ function doPost(e) {
                 if (!monthlyDataStore[sName]) {
                     monthlyDataStore[sName] = {};
                 }
-                const targetMatrix = (sName === currentSheetName) ? scheduleMatrix : monthlyDataStore[sName];
+                const targetMatrix = monthlyDataStore[sName];
                 const daysInMonth = new Date(currentYear, m, 0).getDate();
 
                 const fromDay = (m === startMonth) ? startDay : 1;
@@ -2963,8 +2975,8 @@ function doPost(e) {
                 }
             }
 
-            if (currentSheetName) {
-                monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+            if (monthlyDataStore[currentSheetName]) {
+                scheduleMatrix = monthlyDataStore[currentSheetName];
             }
 
             closeModal();
@@ -3074,8 +3086,161 @@ function doPost(e) {
     }
 
     // =========================================================================
-    // GOOGLE APPS SCRIPT WEB APP SYNC ("작업환경측정 일정표")
+    // GOOGLE APPS SCRIPT WEB APP SYNC & SIMULTANEOUS CONFLICT DETECTION
     // =========================================================================
+    function isEventEqual(ev1, ev2) {
+        if (!ev1 && !ev2) return true;
+        if (!ev1 || !ev2) return false;
+        const items1 = getCellItems(ev1);
+        const items2 = getCellItems(ev2);
+        if (items1.length !== items2.length) return false;
+        for (let i = 0; i < items1.length; i++) {
+            const it1 = items1[i];
+            const it2 = items2[i];
+            const eq1 = it1.equipments || { noise: 0, highFlow: 0, lowFlow: 0 };
+            const eq2 = it2.equipments || { noise: 0, highFlow: 0, lowFlow: 0 };
+            if (
+                (it1.text || "") !== (it2.text || "") ||
+                (it1.support || "") !== (it2.support || "") ||
+                (it1.category || "일반") !== (it2.category || "일반") ||
+                Boolean(it1.isSupportLinked) !== Boolean(it2.isSupportLinked) ||
+                (Number(eq1.noise) || 0) !== (Number(eq2.noise) || 0) ||
+                (Number(eq1.highFlow) || 0) !== (Number(eq2.highFlow) || 0) ||
+                (Number(eq1.lowFlow) || 0) !== (Number(eq2.lowFlow) || 0)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function showConflictModal(changes, sheetTitle) {
+        const modal = document.getElementById('conflictModal');
+        const countEl = document.getElementById('conflictCount');
+        const fileEl = document.getElementById('conflictFileName');
+        const listEl = document.getElementById('conflictList');
+
+        if (!modal || !listEl) return;
+
+        if (fileEl) fileEl.innerText = sheetTitle || TARGET_SPREADSHEET_TITLE;
+        if (countEl) countEl.innerText = changes.length;
+
+        listEl.innerHTML = changes.map(c => `
+            <div class="p-2 rounded bg-white border ${c.wasConflict ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'}">
+                <div class="flex items-center justify-between font-bold mb-1 text-[11px]">
+                    <span class="text-slate-800">[${escapeHtml(c.sheetName)}] ${escapeHtml(c.day)}일 - ${escapeHtml(c.member)}</span>
+                    ${c.wasConflict ? `<span class="text-[9.5px] bg-rose-600 text-white px-1.5 py-0.2 rounded">중복 충돌</span>` : `<span class="text-[9.5px] bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded">외부 수정</span>`}
+                </div>
+                <div class="text-[10.5px] text-slate-500">
+                    <span class="line-through text-slate-400 mr-1">${escapeHtml(c.oldVal)}</span>
+                    <i class="fa-solid fa-arrow-right text-[9px] mx-1 text-slate-400"></i>
+                    <span class="font-bold text-slate-800">${escapeHtml(c.newVal)}</span>
+                </div>
+            </div>
+        `).join('');
+
+        modal.classList.remove('hidden');
+    }
+
+    function closeConflictModal() {
+        const modal = document.getElementById('conflictModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    async function confirmAndSaveAfterMerge() {
+        closeConflictModal();
+        await executeSaveToGoogleSheetPipeline();
+    }
+
+    async function detectExternalSheetChangesAndMerge() {
+        try {
+            const res = await fetch(googleScriptUrl, { method: "GET" });
+            if (!res.ok) return { hasConflict: false, changes: [] };
+            const json = await res.json();
+            if (!json || !json.sheets) return { hasConflict: false, changes: [] };
+
+            const sheetRowsMap = json.sheets || {};
+            let remoteMembers = teamMembers;
+
+            if (sheetRowsMap['_META_MEMBERS_']) {
+                const metaRows = sheetRowsMap['_META_MEMBERS_'];
+                const jsonRow = metaRows.find(r => r && r[0] === 'TEAM_MEMBERS');
+                if (jsonRow && jsonRow[1]) {
+                    try {
+                        const parsed = JSON.parse(jsonRow[1]);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            remoteMembers = parsed;
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            const remoteSheetNames = Object.keys(sheetRowsMap).filter(s => !s.startsWith('_') && s.includes('월'));
+            const latestRemoteStore = parseGoogleSheetRowsData(sheetRowsMap, remoteSheetNames, remoteMembers);
+
+            const detectedChanges = [];
+
+            Object.keys(latestRemoteStore).forEach(sheetName => {
+                if (sheetName.startsWith('_')) return;
+                const baseSheet = baseSnapshotStore[sheetName] || {};
+                const latestSheet = latestRemoteStore[sheetName] || {};
+                const currentLocalSheet = monthlyDataStore[sheetName] || {};
+
+                const allKeys = new Set([...Object.keys(baseSheet), ...Object.keys(latestSheet)]);
+
+                allKeys.forEach(cellKey => {
+                    const baseEv = baseSheet[cellKey];
+                    const latestEv = latestSheet[cellKey];
+                    const fullKey = `${sheetName}_${cellKey}`;
+                    const isUserModified = userModifiedKeys.has(fullKey);
+
+                    if (!isEventEqual(baseEv, latestEv)) {
+                        const [day, member] = cellKey.split('_');
+                        const wasConflict = isUserModified;
+
+                        if (latestEv) {
+                            currentLocalSheet[cellKey] = deepClone(latestEv);
+                        } else {
+                            delete currentLocalSheet[cellKey];
+                        }
+
+                        const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
+                        const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
+
+                        detectedChanges.push({
+                            sheetName,
+                            day,
+                            member,
+                            oldVal: oldDesc,
+                            newVal: newDesc,
+                            wasConflict
+                        });
+                    }
+                });
+
+                monthlyDataStore[sheetName] = currentLocalSheet;
+            });
+
+            if (monthlyDataStore[currentSheetName]) {
+                scheduleMatrix = monthlyDataStore[currentSheetName];
+            }
+
+            if (detectedChanges.length > 0) {
+                renderAllScheduleViews();
+                return {
+                    hasConflict: true,
+                    changes: detectedChanges,
+                    sheetTitle: json.title || TARGET_SPREADSHEET_TITLE
+                };
+            }
+
+            return { hasConflict: false, changes: [] };
+        } catch (err) {
+            console.warn("외부 구글 시트 변경 확인 중:", err);
+            return { hasConflict: false, changes: [] };
+        }
+    }
+
     async function connectAndLoadGoogleSheet(isAutoStartup = false) {
         const errAlert = document.getElementById('connectionErrorAlert');
         const errReason = document.getElementById('connectionErrorReason');
@@ -3121,18 +3286,23 @@ function doPost(e) {
 
             const existingVisibleSheets = Object.keys(sheetRowsMap).filter(s => !s.startsWith('_') && s.includes('월'));
             if (existingVisibleSheets.length > 0) {
-                existingVisibleSheets.sort((a, b) => {
+                existingVisibleSheets.forEach(s => {
+                    if (!sheetsList.includes(s)) sheetsList.push(s);
+                });
+                sheetsList.sort((a, b) => {
                     const pa = parseSheetYearMonth(a);
                     const pb = parseSheetYearMonth(b);
                     return (pa.year * 100 + pa.month) - (pb.year * 100 + pb.month);
                 });
-                sheetsList = existingVisibleSheets;
             }
 
-            monthlyDataStore = parseGoogleSheetRowsData(sheetRowsMap, sheetsList);
+            const loadedData = parseGoogleSheetRowsData(sheetRowsMap, existingVisibleSheets.length > 0 ? existingVisibleSheets : sheetsList, teamMembers);
+            sheetsList.forEach(s => {
+                monthlyDataStore[s] = loadedData[s] || {};
+            });
 
             const today = new Date();
-            const todayYear = Math.max(2026, today.getFullYear() || 2026);
+            const todayYear = today.getFullYear() || currentYear;
             const todayMonth = today.getMonth() + 1;
             const todaySheet = formatSheetName(todayYear, todayMonth);
 
@@ -3144,17 +3314,16 @@ function doPost(e) {
                 currentSheetName = sheetsList[0] || formatSheetName(currentYear, 1);
                 const parsedYM = parseSheetYearMonth(currentSheetName);
                 if (parsedYM) {
-                    currentYear = Math.max(2026, parsedYM.year);
+                    currentYear = parsedYM.year;
                     currentMonth = parsedYM.month;
                 }
             }
 
-            scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName] || {});
+            scheduleMatrix = monthlyDataStore[currentSheetName] || {};
             isSheetConnected = true;
             if (errAlert) errAlert.classList.add('hidden');
 
             createBaseSnapshot();
-
             updateHeaderConnectedStatus(json.title || TARGET_SPREADSHEET_TITLE);
             updateScriptUrlUI();
             renderYearSelector();
@@ -3194,7 +3363,7 @@ function doPost(e) {
         }
     }
 
-    function parseGoogleSheetRowsData(sheetRowsMap, targetSheetNames) {
+    function parseGoogleSheetRowsData(sheetRowsMap, targetSheetNames, memberListRef = teamMembers) {
         const resultData = {};
 
         targetSheetNames.forEach(sheetName => {
@@ -3210,12 +3379,13 @@ function doPost(e) {
             let headerRowIdx = -1;
 
             const parsedYM = parseSheetYearMonth(sheetName);
+            const sheetYear = parsedYM ? parsedYM.year : currentYear;
             const monthNum = parsedYM ? parsedYM.month : 1;
 
             for (let r = 0; r < Math.min(rawRows.length, 12); r++) {
                 const row = rawRows[r] || [];
                 let matchCount = 0;
-                teamMembers.forEach(m => {
+                memberListRef.forEach(m => {
                     const colIdx = row.findIndex(cell => {
                         const str = String(cell || '');
                         return str.includes(m.name) || (m.oldName && str.includes(m.oldName));
@@ -3248,7 +3418,7 @@ function doPost(e) {
                     }
 
                     if (dayNum) {
-                        teamMembers.forEach(m => {
+                        memberListRef.forEach(m => {
                             const cIdx = colIndexMap[m.name] !== undefined 
                                 ? colIndexMap[m.name] 
                                 : (m.oldName ? colIndexMap[m.oldName] : undefined);
@@ -3292,7 +3462,7 @@ function doPost(e) {
 
                                         parsedItems.push({
                                             id: `ev_load_${dayNum}_${lineIdx}_${Math.random().toString(36).substring(2, 6)}`,
-                                            text: isLinked ? "지원" : cleanText,
+                                            text: cleanText,
                                             supports: supportList,
                                             support: supportList.join(', '),
                                             isSupportLinked: isLinked,
@@ -3301,30 +3471,28 @@ function doPost(e) {
                                         });
                                     });
 
-                                    const memberKeyName = getMemberNameForDate(m, monthNum, dayNum);
+                                    const memberKeyName = getMemberNameForDate(m, monthNum, dayNum, sheetYear);
                                     targetMatrix[`${dayNum}_${memberKeyName}`] = { items: parsedItems };
                                 }
                             }
                         });
 
-                        // 불러온 당일 일정의 주 담당자(supports)와 지원자([지원]) 간 색상/부모 ID 자동 재연결
+                        // 불러온 데이터에서 주 담당자 일정과 [지원] 칸의 색상·부모 ID 자동 재연결
                         const dayPrefix = `${dayNum}_`;
-                        Object.keys(targetMatrix).forEach(pKey => {
-                            if (!pKey.startsWith(dayPrefix)) return;
-                            const parentMemberName = pKey.slice(dayPrefix.length);
-                            const pItems = getCellItems(targetMatrix[pKey]);
+                        Object.keys(targetMatrix).forEach(k => {
+                            if (!k.startsWith(dayPrefix)) return;
+                            const parentMemberName = k.slice(dayPrefix.length);
+                            const pItems = getCellItems(targetMatrix[k]);
                             pItems.forEach(pEv => {
                                 if (!pEv.isSupportLinked && Array.isArray(pEv.supports) && pEv.supports.length > 0) {
                                     pEv.supports.forEach(supName => {
-                                        const sKey = `${dayNum}_${supName}`;
-                                        const sItems = getCellItems(targetMatrix[sKey]);
-                                        const unlinkedSup = sItems.find(si => si.isSupportLinked && !si.parentItemId);
-                                        if (unlinkedSup) {
-                                            unlinkedSup.parentItemId = pEv.id;
-                                            unlinkedSup.parentKey = pKey;
-                                            unlinkedSup.parentMember = parentMemberName;
-                                            unlinkedSup.parentText = pEv.text;
-                                            unlinkedSup.category = pEv.category;
+                                        const supCellKey = `${dayNum}_${supName}`;
+                                        const supCellItems = getCellItems(targetMatrix[supCellKey]);
+                                        const linkedEv = supCellItems.find(it => it.isSupportLinked && !it.parentItemId);
+                                        if (linkedEv) {
+                                            linkedEv.parentItemId = pEv.id;
+                                            linkedEv.parentMember = parentMemberName;
+                                            linkedEv.parentKey = k;
                                         }
                                     });
                                 }
@@ -3340,110 +3508,6 @@ function doPost(e) {
         return resultData;
     }
 
-    function closeConflictModal() {
-        document.getElementById('conflictModal')?.classList.add('hidden');
-    }
-
-    function showConflictModal(changes) {
-        const modal = document.getElementById('conflictModal');
-        const countEl = document.getElementById('conflictCount');
-        const listEl = document.getElementById('conflictList');
-        if (!modal || !listEl) return;
-
-        if (countEl) countEl.innerText = changes.length;
-        listEl.innerHTML = changes.map(c => `
-            <div class="p-2.5 rounded-lg bg-white border ${c.wasConflict ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'}">
-                <div class="flex items-center justify-between font-bold mb-1 text-[11px]">
-                    <span class="text-slate-800">[${escapeHtml(c.sheetName)}] ${escapeHtml(c.day)}일 - ${escapeHtml(c.member)}</span>
-                    ${c.wasConflict
-                        ? `<span class="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[9.5px] font-bold">동일 칸 중복 수정</span>`
-                        : `<span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[9.5px] font-bold">외부 신규 변경</span>`
-                    }
-                </div>
-                <div class="text-[10.5px] text-slate-600">
-                    <span class="line-through text-slate-400 mr-1">${escapeHtml(c.oldVal)}</span>
-                    <i class="fa-solid fa-arrow-right text-[9px] mx-1 text-slate-400"></i>
-                    <span class="font-bold text-slate-900">${escapeHtml(c.newVal)}</span>
-                </div>
-            </div>
-        `).join('');
-
-        modal.classList.remove('hidden');
-    }
-
-    async function confirmAndSaveAfterMerge() {
-        closeConflictModal();
-        await executeSaveToGoogleSheetPipeline();
-    }
-
-    async function detectExternalSheetChangesAndMerge() {
-        try {
-            const res = await fetch(googleScriptUrl, { method: "GET" });
-            if (!res.ok) return { hasChanges: false, changes: [] };
-            const json = await res.json();
-            if (!json || !json.sheets) return { hasChanges: false, changes: [] };
-
-            const sheetRowsMap = json.sheets || {};
-            const visibleSheets = Object.keys(sheetRowsMap).filter(s => !s.startsWith('_') && s.includes('월'));
-            const latestServerStore = parseGoogleSheetRowsData(sheetRowsMap, visibleSheets.length > 0 ? visibleSheets : sheetsList);
-
-            const detectedChanges = [];
-            const allSheetNames = new Set([...Object.keys(baseSnapshotStore), ...Object.keys(latestServerStore)]);
-
-            allSheetNames.forEach(sName => {
-                if (sName.startsWith('_')) return;
-                const baseSheet = baseSnapshotStore[sName] || {};
-                const latestSheet = latestServerStore[sName] || {};
-                const currentLocalSheet = monthlyDataStore[sName] || {};
-
-                const allKeys = new Set([...Object.keys(baseSheet), ...Object.keys(latestSheet)]);
-                allKeys.forEach(cellKey => {
-                    const baseEv = baseSheet[cellKey];
-                    const latestEv = latestSheet[cellKey];
-                    const fullKey = `${sName}_${cellKey}`;
-                    const isUserModified = userModifiedKeys.has(fullKey);
-
-                    if (!isCellDataEqual(baseEv, latestEv)) {
-                        const [day, member] = cellKey.split('_');
-                        if (latestEv) {
-                            currentLocalSheet[cellKey] = deepCloneObj(latestEv);
-                        } else {
-                            delete currentLocalSheet[cellKey];
-                        }
-
-                        const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
-                        const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
-
-                        detectedChanges.push({
-                            sheetName: sName,
-                            day: day || "",
-                            member: member || "",
-                            oldVal: oldDesc,
-                            newVal: newDesc,
-                            wasConflict: isUserModified
-                        });
-                    }
-                });
-
-                monthlyDataStore[sName] = currentLocalSheet;
-            });
-
-            if (monthlyDataStore[currentSheetName]) {
-                scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName]);
-            }
-
-            if (detectedChanges.length > 0) {
-                renderAllScheduleViews();
-                return { hasChanges: true, changes: detectedChanges };
-            }
-
-            return { hasChanges: false, changes: [] };
-        } catch (err) {
-            console.warn("외부 구글 시트 변경 확인 중:", err);
-            return { hasChanges: false, changes: [] };
-        }
-    }
-
     async function saveToGoogleSheet() {
         if (!googleScriptUrl || !isSheetConnected) {
             openStartupFileModal();
@@ -3452,14 +3516,14 @@ function doPost(e) {
         }
 
         if (currentSheetName) {
-            monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+            monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
         }
 
-        showToast("저장 전 구글 시트 최신 변경 사항을 확인 중...", "info");
+        // 저장 직전 다른 사용자가 구글 시트를 먼저 수정했는지 실시간 비교 (충돌 시 저장 차단 및 알림창 표시)
+        showToast("구글 시트 최신 변경사항 확인 중...", "info");
         const checkResult = await detectExternalSheetChangesAndMerge();
-        if (checkResult.hasChanges) {
-            showConflictModal(checkResult.changes);
-            showToast("다른 사용자가 수정한 내역이 감지되어 저장이 중단되었습니다.", "error");
+        if (checkResult.hasConflict) {
+            showConflictModal(checkResult.changes, checkResult.sheetTitle);
             return;
         }
 
@@ -3469,7 +3533,7 @@ function doPost(e) {
     async function executeSaveToGoogleSheetPipeline() {
         try {
             if (currentSheetName) {
-                monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+                monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
             }
 
             showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}]에 저장하는 중...`, "info");
@@ -3488,10 +3552,10 @@ function doPost(e) {
                 const daysInMonth = new Date(sheetYear, monthNum, 0).getDate();
                 const sheetMatrix = monthlyDataStore[sheetName] || {};
 
-                const monthMembers = getMembersForMonth(monthNum);
-                const managerMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum) === "부장");
-                const measureMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum) === "측정팀");
-                const csMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum) === "CS사업팀");
+                const monthMembers = getMembersForMonth(monthNum, sheetYear);
+                const managerMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "부장");
+                const measureMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "측정팀");
+                const csMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "CS사업팀");
 
                 const totalCols = 1 + monthMembers.length + 3;
                 const sheetData = [];
@@ -3513,14 +3577,14 @@ function doPost(e) {
 
                 const headerRow = ["일자"];
                 monthMembers.forEach(m => {
-                    const activeNameInMonth = getMemberNameForMonth(m, monthNum);
+                    const activeNameInMonth = getMemberNameForMonth(m, monthNum, sheetYear);
                     let title = activeNameInMonth;
-                    if (m.changeMonth === monthNum && m.changeStartDay > 1) {
+                    if ((m.changeYear || 2026) === sheetYear && m.changeMonth === monthNum && m.changeStartDay > 1) {
                         title = `${m.name} (${m.changeStartDay}일~)`;
-                    } else if (m.joinMonth === monthNum && m.joinDay > 1) {
+                    } else if ((m.joinYear || 2026) === sheetYear && m.joinMonth === monthNum && m.joinDay > 1) {
                         title = `${m.name} (${m.joinDay}일 입사)`;
                     } else {
-                        const tr = (m.transfers || []).find(t => t.month === monthNum);
+                        const tr = (m.transfers || []).find(t => (t.year || 2026) === sheetYear && t.month === monthNum);
                         if (tr && tr.day > 1) {
                             title = `${m.name} (${tr.day}일 이동)`;
                         }
@@ -3547,16 +3611,16 @@ function doPost(e) {
                     let dayLowFlow = 0;
 
                     monthMembers.forEach(m => {
-                        const isActive = isMemberActiveOnDate(m, monthNum, day);
+                        const isActive = isMemberActiveOnDate(m, monthNum, day, sheetYear);
                         if (!isActive) {
-                            const isBefore = (monthNum < m.joinMonth || (monthNum === m.joinMonth && day < m.joinDay));
+                            const isBefore = m.joinMonth && (toFullDateNum(sheetYear, monthNum, day) < toFullDateNum(m.joinYear || 2026, m.joinMonth, m.joinDay || 1));
                             row.push(isBefore ? "[미입사]" : "[퇴사]");
                             rowBg.push("#F1F5F9");
                             rowFg.push("#94A3B8");
                             return;
                         }
 
-                        const activeNameOnDay = getMemberNameForDate(m, monthNum, day);
+                        const activeNameOnDay = getMemberNameForDate(m, monthNum, day, sheetYear);
                         const key = `${day}_${activeNameOnDay}`;
                         const altKey = `${day}_${m.name}`;
                         const oldKey = m.oldName ? `${day}_${m.oldName}` : null;
