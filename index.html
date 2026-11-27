@@ -63,7 +63,7 @@
         }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+<body class="bg-slate-100 text-slate-800 h-screen h-[100dvh] flex flex-col overflow-hidden">
 
 <!-- TOP HEADER -->
 <header class="bg-slate-900 text-white shrink-0 z-40 shadow-md">
@@ -163,7 +163,7 @@
 <!-- MAIN CONTENT -->
 <main class="flex-1 min-h-0 p-2.5 sm:p-4 overflow-hidden flex flex-col">
     <!-- 1. DESKTOP / FULL TABLE MATRIX VIEW -->
-    <div id="tableViewContainer" class="flex-1 min-h-0 bg-white border border-slate-300 rounded-xl shadow-xs overflow-auto custom-scrollbar relative">
+    <div id="tableViewContainer" class="flex-1 min-h-0 bg-white border border-slate-300 rounded-xl shadow-xs overflow-auto custom-scrollbar relative pb-12">
         <table class="w-full border-separate border-spacing-0 text-xs select-none">
             <thead>
                 <tr id="teamHeaderRow" class="bg-slate-800 text-white text-center font-bold text-[11px] h-10"></tr>
@@ -174,7 +174,7 @@
     </div>
 
     <!-- 2. MOBILE / CARD VIEW CONTAINER -->
-    <div id="mobileCardViewContainer" class="hidden flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2.5 pb-6">
+    <div id="mobileCardViewContainer" class="hidden flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2.5 pb-28">
         <!-- Rendered dynamically by renderMobileCards() -->
     </div>
 </main>
