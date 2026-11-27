@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리 v1.0</title>
+    <title>작업환경부 측정팀 일정 관리</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -63,7 +63,7 @@
         }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 h-screen h-[100dvh] flex flex-col overflow-hidden">
+<body class="bg-slate-100 text-slate-800 h-[100dvh] flex flex-col overflow-hidden">
 
 <!-- TOP HEADER -->
 <header class="bg-slate-900 text-white shrink-0 z-40 shadow-md">
@@ -73,17 +73,14 @@
                 <i class="fa-solid fa-table-cells text-base sm:text-lg"></i>
             </div>
             <div class="min-w-0">
-                <div class="flex items-center space-x-1.5">
-                    <h1 class="font-bold text-sm sm:text-base leading-tight truncate">작업환경부 측정팀 일정 관리</h1>
-                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold shrink-0">v1.0</span>
-                </div>
+                <h1 class="font-bold text-sm sm:text-base leading-tight truncate">작업환경부 측정팀 일정 관리</h1>
                 <p id="loadedFileName" class="text-[10.5px] sm:text-[11px] text-slate-400 truncate">구글 시트 [작업환경측정 일정표] 연동 대기</p>
             </div>
         </div>
 
         <!-- Action Buttons -->
         <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-            <button type="button" id="btnApkGuide" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 shadow transition" title="스마트폰 앱(APK/홈화면) 설치 안내">
+            <button type="button" id="btnApkGuide" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 shadow transition" title="스마트폰 앱(APK) 설치 및 변환 안내">
                 <i class="fa-brands fa-android text-sm"></i>
                 <span class="hidden md:inline">모바일 앱/APK</span>
             </button>
@@ -166,7 +163,7 @@
 <!-- MAIN CONTENT -->
 <main class="flex-1 min-h-0 p-2.5 sm:p-4 overflow-hidden flex flex-col">
     <!-- 1. DESKTOP / FULL TABLE MATRIX VIEW -->
-    <div id="tableViewContainer" class="flex-1 min-h-0 bg-white border border-slate-300 rounded-xl shadow-xs overflow-auto custom-scrollbar relative pb-14">
+    <div id="tableViewContainer" class="flex-1 min-h-0 bg-white border border-slate-300 rounded-xl shadow-xs overflow-auto custom-scrollbar relative pb-12">
         <table class="w-full border-separate border-spacing-0 text-xs select-none">
             <thead>
                 <tr id="teamHeaderRow" class="bg-slate-800 text-white text-center font-bold text-[11px] h-10"></tr>
@@ -230,7 +227,7 @@
                     </button>
                 </div>
                 <p class="text-[11px] text-emerald-800">
-                    * 저장된 웹 앱 URL이 자동으로 표시됩니다. 버전을 확인하신 뒤 <strong>[연결 및 불러오기]</strong>를 눌러 시작하세요.
+                    * 저장된 웹 앱 URL이 표시됩니다. 버전이 변경된 경우 새 주소를 넣고 <strong>[연결 및 불러오기]</strong>를 눌러주세요.
                 </p>
             </div>
 
@@ -304,31 +301,30 @@
                     팀원 배포 전 꿀팁 (웹 앱 URL 자동 내장)
                 </div>
                 <p class="text-[11px] text-indigo-900">
-                    HTML 파일 상단의 <code>DEFAULT_GOOGLE_SCRIPT_URL = ""</code> 항목에 배포된 웹 앱 URL을 미리 적어두면, 팀원들이 앱을 설치하자마자 별도 설정 없이 <strong>즉시 구글 시트와 자동 연결</strong>됩니다.
+                    HTML 파일 상단의 <code>DEFAULT_GOOGLE_SCRIPT_URL = ""</code> 항목에 배포된 웹 앱 URL을 미리 적어두면, 팀원들이 앱을 열자마자 주소가 자동 표시되어 <strong>[연결 및 불러오기]</strong> 한 번으로 바로 연결됩니다.
                 </p>
             </div>
 
             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                 <div class="font-bold text-slate-900 text-sm flex items-center">
-                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">1</span>
+                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">1</span>
+                    GitHub Pages로 홈 화면 앱 설치 (갤럭시·아이폰 모두 지원, 추천)
+                </div>
+                <p class="text-[11.5px] text-slate-600">
+                    GitHub Pages에 <code>index.html</code>을 업로드한 뒤 스마트폰 브라우저에서 접속하여 <strong>[공유 / 메뉴] → [홈 화면에 추가]</strong>를 누르면 스토어 심사 없이 바탕화면에 전용 앱 아이콘이 생성됩니다.
+                </p>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                <div class="font-bold text-slate-900 text-sm flex items-center">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">2</span>
                     안드로이드 설치 파일(.APK)로 직접 만들기
                 </div>
                 <ol class="pl-5 list-decimal space-y-1.5 text-[11.5px] text-slate-600">
                     <li>현재 완성된 HTML 파일을 다운로드하여 파일명을 <code>index.html</code>로 저장합니다.</li>
-                    <li>무료 변환 프로그램인 <strong>Website 2 APK Builder</strong>(PC용) 또는 <strong>Capacitor</strong>에서 <code>Local HTML Website</code>를 선택하고 <code>index.html</code>이 들어있는 폴더를 지정합니다.</li>
-                    <li>앱 이름(예: <code>측정팀 일정표</code>)과 아이콘을 지정한 뒤 <strong>[Generate APK]</strong>를 누르면 <code>.apk</code> 설치 파일이 생성됩니다.</li>
-                    <li>생성된 <code>.apk</code> 파일을 카카오톡 등으로 팀원들에게 전달해 설치하면 일반 앱과 똑같이 실행됩니다.</li>
+                    <li><strong>Website 2 APK Builder</strong>(PC용) 또는 <strong>Capacitor</strong>에서 <code>index.html</code>을 지정해 <code>.apk</code> 파일로 패키징합니다.</li>
+                    <li>생성된 <code>.apk</code> 파일을 카카오톡 등으로 팀원들에게 전달해 설치할 수 있습니다.</li>
                 </ol>
-            </div>
-
-            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div class="font-bold text-slate-900 text-sm flex items-center">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center mr-2 font-bold">2</span>
-                    APK 없이 바로 홈 화면 앱으로 설치 (갤럭시·아이폰 모두 지원)
-                </div>
-                <p class="text-[11.5px] text-slate-600">
-                    GitHub Pages나 Netlify에 <code>index.html</code>을 업로드한 뒤 스마트폰 브라우저에서 접속하여 <strong>[공유 / 메뉴] → [홈 화면에 추가]</strong>를 누르면 스토어 심사 없이 바탕화면에 전용 앱 아이콘이 생성됩니다.
-                </p>
             </div>
         </div>
 
@@ -451,6 +447,49 @@
                 </button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- GOOGLE SHEET CONFLICT / MERGE MODAL -->
+<div id="conflictModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300">
+        <div class="bg-amber-600 text-white px-5 py-3.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                <h3 class="font-bold text-sm">외부 시트 변경 감지 — 덮어쓰기 방지 차단</h3>
+            </div>
+            <button type="button" onclick="closeConflictModal()" class="text-amber-100 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <div class="p-5 space-y-3.5 text-xs text-slate-700">
+            <p class="leading-relaxed font-semibold text-rose-700">
+                <i class="fa-solid fa-shield-halved mr-1"></i>다른 사용자가 먼저 구글 시트를 수정하여 현재 저장이 중단되었습니다!
+            </p>
+            <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] space-y-1 text-amber-950">
+                <div class="font-bold flex items-center">
+                    <i class="fa-solid fa-circle-info mr-1.5 text-amber-600"></i> 충돌 및 병합 처리 안내
+                </div>
+                <div>• <span class="font-bold text-rose-700">[동일 칸 중복 수정]</span>으로 표시된 칸은 다른 사람의 최신 입력으로 우선 보호됩니다.</div>
+                <div>• 내가 새로 입력한 다른 칸의 일정은 그대로 유지됩니다.</div>
+                <div>• 아래 <strong>[최신 시트 반영(병합) 후 저장]</strong>을 누르면 최신 시트와 합쳐서 안전하게 저장됩니다.</div>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">감지된 외부 변경 내역 (<span id="conflictCount" class="text-rose-600 font-extrabold">0</span>건)</label>
+                <div id="conflictList" class="max-h-48 overflow-y-auto custom-scrollbar border border-slate-200 rounded-lg p-2.5 bg-slate-50 space-y-1.5 text-[11px]"></div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
+                <button type="button" onclick="closeConflictModal()" class="px-3.5 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition">
+                    취소 (저장 안함)
+                </button>
+                <button type="button" onclick="confirmAndSaveAfterMerge()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold shadow transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-code-merge"></i>
+                    <span>최신 시트 반영(병합) 후 저장</span>
+                </button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -748,7 +787,7 @@
 </div>
 
 <script>
-    // ★ 팀원 배포용 기본 구글 시트 웹 앱 URL (여기에 주소를 미리 적어두면 앱 실행 시 자동 표시됩니다)
+    // ★ 팀원 배포용 기본 구글 시트 웹 앱 URL (여기에 주소를 미리 적어두면 앱 접속 시 자동 표시됩니다)
     const DEFAULT_GOOGLE_SCRIPT_URL = "";
 
     // 복사할 Google Apps Script 코드 (구글 시트 [작업환경측정 일정표] 전용 서버)
@@ -872,7 +911,8 @@ function doPost(e) {
         { id: "m_11", name: "정지영", team: "CS사업팀", initialTeam: "CS사업팀", joinMonth: 1, joinDay: 1, exitMonth: null, exitDay: null, transfers: [] }
     ];
 
-    let currentYear = 2026;
+    const BASE_CURRENT_YEAR = new Date().getFullYear() || 2026;
+    let currentYear = Math.max(2026, BASE_CURRENT_YEAR);
     let currentMonth = new Date().getMonth() + 1;
     const TARGET_SPREADSHEET_TITLE = "작업환경측정 일정표";
 
@@ -884,7 +924,7 @@ function doPost(e) {
     } catch (e) {}
 
     function deepCloneObj(obj) {
-        return JSON.parse(JSON.stringify(obj || {}));
+        return JSON.parse(JSON.stringify(obj));
     }
 
     function formatSheetName(year, month) {
@@ -916,6 +956,42 @@ function doPost(e) {
 
     let monthlyDataStore = {};
     sheetsList.forEach(s => { monthlyDataStore[s] = {}; });
+
+    // 동시 수정 충돌 감지용 기준 스냅샷 및 사용자 수정 추적 Set
+    let baseSnapshotStore = {};
+    let userModifiedKeys = new Set();
+
+    function createBaseSnapshot() {
+        baseSnapshotStore = {};
+        Object.keys(monthlyDataStore).forEach(sName => {
+            baseSnapshotStore[sName] = deepCloneObj(monthlyDataStore[sName] || {});
+        });
+        userModifiedKeys.clear();
+    }
+
+    function isCellDataEqual(ev1, ev2) {
+        if (!ev1 && !ev2) return true;
+        if (!ev1 || !ev2) return false;
+        const items1 = getCellItems(ev1);
+        const items2 = getCellItems(ev2);
+        if (items1.length !== items2.length) return false;
+        for (let i = 0; i < items1.length; i++) {
+            const it1 = items1[i];
+            const it2 = items2[i];
+            if (
+                (it1.text || "") !== (it2.text || "") ||
+                (it1.support || "") !== (it2.support || "") ||
+                (it1.category || "일반") !== (it2.category || "일반") ||
+                Boolean(it1.isSupportLinked) !== Boolean(it2.isSupportLinked) ||
+                Number(it1.equipments?.noise || 0) !== Number(it2.equipments?.noise || 0) ||
+                Number(it1.equipments?.highFlow || 0) !== Number(it2.equipments?.highFlow || 0) ||
+                Number(it1.equipments?.lowFlow || 0) !== Number(it2.equipments?.lowFlow || 0)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     const holidaysByYear = {
         "2026-1-1": "신정",
@@ -957,11 +1033,24 @@ function doPost(e) {
         "2028-12-25": "성탄절"
     };
 
+    const fixedSolarHolidays = {
+        "1-1": "신정",
+        "3-1": "삼일절",
+        "5-1": "근로자의날",
+        "5-5": "어린이날",
+        "6-6": "현충일",
+        "8-15": "광복절",
+        "10-3": "개천절",
+        "10-9": "한글날",
+        "12-25": "성탄절"
+    };
+
     function getHolidayName(year, month, day) {
-        return holidaysByYear[`${year}-${month}-${day}`] || "";
+        return holidaysByYear[`${year}-${month}-${day}`] || fixedSolarHolidays[`${month}-${day}`] || "";
     }
 
     function ensureYearSheetsExist(year) {
+        if (year < 2026) return;
         for (let m = 1; m <= 12; m++) {
             const sName = formatSheetName(year, m);
             if (!sheetsList.includes(sName)) {
@@ -1126,10 +1215,6 @@ function doPost(e) {
         const select = document.getElementById('myMemberFilterSelect');
         if (!select) return;
         const monthMembers = getMembersForMonth(currentMonth);
-        const validNames = monthMembers.map(m => getMemberNameForMonth(m, currentMonth));
-        if (selectedMyMemberFilter !== "ALL" && !validNames.includes(selectedMyMemberFilter)) {
-            selectedMyMemberFilter = "ALL";
-        }
         let html = `<option value="ALL">전체 인원 보기</option>`;
         monthMembers.forEach(m => {
             const activeName = getMemberNameForMonth(m, currentMonth);
@@ -1601,7 +1686,7 @@ function doPost(e) {
                         }
 
                         const titleText = isLinked
-                            ? `[지원] ${ev.parentMember || ''} 님 측정 지원`
+                            ? `[지원] ${ev.parentMember ? ev.parentMember + ' 님 측정 지원' : '측정 지원'}`
                             : (ev.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '');
 
                         const supportText = hasSupports
@@ -2103,7 +2188,7 @@ function doPost(e) {
         } catch (e) {}
 
         document.body.innerHTML = `
-            <div class="h-screen h-[100dvh] w-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center select-none">
+            <div class="h-screen w-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center select-none">
                 <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-5">
                     <div class="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto">
                         <i class="fa-solid fa-power-off text-3xl"></i>
@@ -2185,13 +2270,13 @@ function doPost(e) {
         renderAllScheduleViews();
         updateScriptUrlUI();
 
-        // 항상 연결 화면을 먼저 띄워 저장된 주소를 확인하고 [연결 및 불러오기]를 눌러 안전하게 진입하도록 함
+        // 저장된 주소가 있더라도 입력창에 표시만 하고, 사용자가 직접 [연결 및 불러오기]를 눌러야 진입
         openStartupFileModal();
     };
 
     function initTodayMonth() {
         const today = new Date();
-        currentYear = today.getFullYear() || 2026;
+        currentYear = Math.max(2026, today.getFullYear() || 2026);
         const todayMonth = today.getMonth() + 1;
         ensureYearSheetsExist(currentYear);
 
@@ -2199,30 +2284,31 @@ function doPost(e) {
         currentSheetName = formatSheetName(currentYear, todayMonth);
     }
 
-    // 현재 날짜의 연도(20XX년) 기준으로 앞(작년), 올해, 뒤(내년) 총 3개년도만 표시 (단, 2025년 이하는 클릭 비활성화)
     function renderYearSelector() {
         const select = document.getElementById('yearSelect');
         if (!select) return;
 
+        // 현재 날짜 기준 앞(작년), 올해, 뒤(내년) 총 3개년도 표시
         const baseYear = new Date().getFullYear() || 2026;
         const threeYears = [baseYear - 1, baseYear, baseYear + 1];
 
         select.innerHTML = threeYears.map(y => {
-            const isDisabled = (y <= 2025);
+            const isDisabled = y <= 2025;
             return `<option value="${y}" ${y === currentYear ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}>${y}년${isDisabled ? ' (선택불가)' : ''}</option>`;
         }).join('');
     }
 
     function switchYear(newYear) {
-        const targetYearNum = parseInt(newYear, 10);
-        if (targetYearNum <= 2025) {
+        const parsedYear = parseInt(newYear, 10);
+        if (parsedYear <= 2025) {
             renderYearSelector();
+            showToast("2025년 이전 연도는 선택할 수 없습니다.", "error");
             return;
         }
         if (currentSheetName) {
             monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
         }
-        currentYear = targetYearNum;
+        currentYear = parsedYear;
         ensureYearSheetsExist(currentYear);
 
         const targetSheet = formatSheetName(currentYear, currentMonth);
@@ -2355,7 +2441,7 @@ function doPost(e) {
         sheetsList.forEach(name => {
             monthlyDataStore[name] = {};
         });
-        scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName] || {});
+        scheduleMatrix = monthlyDataStore[currentSheetName] || {};
     }
 
     function renderSheetTabs() {
@@ -2664,7 +2750,7 @@ function doPost(e) {
 
             if (eventData.isSupportLinked) {
                 banner?.classList.remove('hidden');
-                if (bannerDesc) bannerDesc.innerText = `[${eventData.parentMember}] 님의 일정에 지원으로 자동 연동된 항목입니다. 수정 시 지원 명단에서 분리됩니다.`;
+                if (bannerDesc) bannerDesc.innerText = `[${eventData.parentMember || '주 담당자'}] 님의 일정에 지원으로 자동 연동된 항목입니다. 수정 시 지원 명단에서 분리됩니다.`;
             } else {
                 banner?.classList.add('hidden');
             }
@@ -2721,6 +2807,7 @@ function doPost(e) {
                         return !(it.isSupportLinked && (it.parentItemId === ev.id || it.parentKey === key));
                     });
                     setCellItems(scheduleMatrix, linkedKey, filteredTargetItems);
+                    userModifiedKeys.add(`${currentSheetName}_${linkedKey}`);
                 });
             }
 
@@ -2732,10 +2819,12 @@ function doPost(e) {
                         pEv.support = pEv.supports.join(', ');
                     }
                 });
+                userModifiedKeys.add(`${currentSheetName}_${ev.parentKey}`);
             }
 
             items.splice(currentItemIdx, 1);
             setCellItems(scheduleMatrix, key, items);
+            userModifiedKeys.add(`${currentSheetName}_${key}`);
 
             showToast(`${origDay}일 (${origMember}) 일정 #${currentItemIdx + 1} 항목이 삭제되었습니다.`, "info");
         } else {
@@ -2835,10 +2924,6 @@ function doPost(e) {
                 return;
             }
 
-            if (currentSheetName) {
-                monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
-            }
-
             let appliedCount = 0;
 
             for (let m = startMonth; m <= endMonth; m++) {
@@ -2846,7 +2931,7 @@ function doPost(e) {
                 if (!monthlyDataStore[sName]) {
                     monthlyDataStore[sName] = {};
                 }
-                const targetMatrix = monthlyDataStore[sName];
+                const targetMatrix = (sName === currentSheetName) ? scheduleMatrix : monthlyDataStore[sName];
                 const daysInMonth = new Date(currentYear, m, 0).getDate();
 
                 const fromDay = (m === startMonth) ? startDay : 1;
@@ -2873,12 +2958,13 @@ function doPost(e) {
                     };
                     existingItems.push(newItemObj);
                     setCellItems(targetMatrix, key, existingItems);
+                    userModifiedKeys.add(`${sName}_${key}`);
                     appliedCount++;
                 }
             }
 
-            if (monthlyDataStore[currentSheetName]) {
-                scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName]);
+            if (currentSheetName) {
+                monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
             }
 
             closeModal();
@@ -2909,6 +2995,7 @@ function doPost(e) {
                     const targetItems = getCellItems(scheduleMatrix[linkedKey]);
                     const filtered = targetItems.filter(it => !(it.isSupportLinked && (it.parentItemId === existingItem.id || it.parentKey === oldKey)));
                     setCellItems(scheduleMatrix, linkedKey, filtered);
+                    userModifiedKeys.add(`${currentSheetName}_${linkedKey}`);
                 });
             }
 
@@ -2920,12 +3007,14 @@ function doPost(e) {
                         pEv.support = pEv.supports.join(', ');
                     }
                 });
+                userModifiedKeys.add(`${currentSheetName}_${existingItem.parentKey}`);
             }
         }
 
         if (existingItem && (String(origDay) !== String(targetDay) || origMember !== targetMember)) {
             oldItems.splice(currentItemIdx, 1);
             setCellItems(scheduleMatrix, oldKey, oldItems);
+            userModifiedKeys.add(`${currentSheetName}_${oldKey}`);
         }
 
         const currentItemId = existingItem ? (existingItem.id || `ev_${Date.now()}`) : `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -2953,6 +3042,7 @@ function doPost(e) {
             targetItems.push(updatedItem);
         }
         setCellItems(scheduleMatrix, newParentKey, targetItems);
+        userModifiedKeys.add(`${currentSheetName}_${newParentKey}`);
 
         selectedSupports.forEach(supName => {
             const supKey = `${targetDay}_${supName}`;
@@ -2970,6 +3060,7 @@ function doPost(e) {
                 supports: []
             });
             setCellItems(scheduleMatrix, supKey, supItems);
+            userModifiedKeys.add(`${currentSheetName}_${supKey}`);
         });
 
         closeModal();
@@ -3041,7 +3132,7 @@ function doPost(e) {
             monthlyDataStore = parseGoogleSheetRowsData(sheetRowsMap, sheetsList);
 
             const today = new Date();
-            const todayYear = today.getFullYear() || currentYear;
+            const todayYear = Math.max(2026, today.getFullYear() || 2026);
             const todayMonth = today.getMonth() + 1;
             const todaySheet = formatSheetName(todayYear, todayMonth);
 
@@ -3053,7 +3144,7 @@ function doPost(e) {
                 currentSheetName = sheetsList[0] || formatSheetName(currentYear, 1);
                 const parsedYM = parseSheetYearMonth(currentSheetName);
                 if (parsedYM) {
-                    currentYear = parsedYM.year;
+                    currentYear = Math.max(2026, parsedYM.year);
                     currentMonth = parsedYM.month;
                 }
             }
@@ -3061,6 +3152,8 @@ function doPost(e) {
             scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName] || {});
             isSheetConnected = true;
             if (errAlert) errAlert.classList.add('hidden');
+
+            createBaseSnapshot();
 
             updateHeaderConnectedStatus(json.title || TARGET_SPREADSHEET_TITLE);
             updateScriptUrlUI();
@@ -3199,7 +3292,7 @@ function doPost(e) {
 
                                         parsedItems.push({
                                             id: `ev_load_${dayNum}_${lineIdx}_${Math.random().toString(36).substring(2, 6)}`,
-                                            text: cleanText,
+                                            text: isLinked ? "지원" : cleanText,
                                             supports: supportList,
                                             support: supportList.join(', '),
                                             isSupportLinked: isLinked,
@@ -3213,6 +3306,30 @@ function doPost(e) {
                                 }
                             }
                         });
+
+                        // 불러온 당일 일정의 주 담당자(supports)와 지원자([지원]) 간 색상/부모 ID 자동 재연결
+                        const dayPrefix = `${dayNum}_`;
+                        Object.keys(targetMatrix).forEach(pKey => {
+                            if (!pKey.startsWith(dayPrefix)) return;
+                            const parentMemberName = pKey.slice(dayPrefix.length);
+                            const pItems = getCellItems(targetMatrix[pKey]);
+                            pItems.forEach(pEv => {
+                                if (!pEv.isSupportLinked && Array.isArray(pEv.supports) && pEv.supports.length > 0) {
+                                    pEv.supports.forEach(supName => {
+                                        const sKey = `${dayNum}_${supName}`;
+                                        const sItems = getCellItems(targetMatrix[sKey]);
+                                        const unlinkedSup = sItems.find(si => si.isSupportLinked && !si.parentItemId);
+                                        if (unlinkedSup) {
+                                            unlinkedSup.parentItemId = pEv.id;
+                                            unlinkedSup.parentKey = pKey;
+                                            unlinkedSup.parentMember = parentMemberName;
+                                            unlinkedSup.parentText = pEv.text;
+                                            unlinkedSup.category = pEv.category;
+                                        }
+                                    });
+                                }
+                            });
+                        });
                     }
                 }
             }
@@ -3223,6 +3340,110 @@ function doPost(e) {
         return resultData;
     }
 
+    function closeConflictModal() {
+        document.getElementById('conflictModal')?.classList.add('hidden');
+    }
+
+    function showConflictModal(changes) {
+        const modal = document.getElementById('conflictModal');
+        const countEl = document.getElementById('conflictCount');
+        const listEl = document.getElementById('conflictList');
+        if (!modal || !listEl) return;
+
+        if (countEl) countEl.innerText = changes.length;
+        listEl.innerHTML = changes.map(c => `
+            <div class="p-2.5 rounded-lg bg-white border ${c.wasConflict ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'}">
+                <div class="flex items-center justify-between font-bold mb-1 text-[11px]">
+                    <span class="text-slate-800">[${escapeHtml(c.sheetName)}] ${escapeHtml(c.day)}일 - ${escapeHtml(c.member)}</span>
+                    ${c.wasConflict
+                        ? `<span class="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[9.5px] font-bold">동일 칸 중복 수정</span>`
+                        : `<span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[9.5px] font-bold">외부 신규 변경</span>`
+                    }
+                </div>
+                <div class="text-[10.5px] text-slate-600">
+                    <span class="line-through text-slate-400 mr-1">${escapeHtml(c.oldVal)}</span>
+                    <i class="fa-solid fa-arrow-right text-[9px] mx-1 text-slate-400"></i>
+                    <span class="font-bold text-slate-900">${escapeHtml(c.newVal)}</span>
+                </div>
+            </div>
+        `).join('');
+
+        modal.classList.remove('hidden');
+    }
+
+    async function confirmAndSaveAfterMerge() {
+        closeConflictModal();
+        await executeSaveToGoogleSheetPipeline();
+    }
+
+    async function detectExternalSheetChangesAndMerge() {
+        try {
+            const res = await fetch(googleScriptUrl, { method: "GET" });
+            if (!res.ok) return { hasChanges: false, changes: [] };
+            const json = await res.json();
+            if (!json || !json.sheets) return { hasChanges: false, changes: [] };
+
+            const sheetRowsMap = json.sheets || {};
+            const visibleSheets = Object.keys(sheetRowsMap).filter(s => !s.startsWith('_') && s.includes('월'));
+            const latestServerStore = parseGoogleSheetRowsData(sheetRowsMap, visibleSheets.length > 0 ? visibleSheets : sheetsList);
+
+            const detectedChanges = [];
+            const allSheetNames = new Set([...Object.keys(baseSnapshotStore), ...Object.keys(latestServerStore)]);
+
+            allSheetNames.forEach(sName => {
+                if (sName.startsWith('_')) return;
+                const baseSheet = baseSnapshotStore[sName] || {};
+                const latestSheet = latestServerStore[sName] || {};
+                const currentLocalSheet = monthlyDataStore[sName] || {};
+
+                const allKeys = new Set([...Object.keys(baseSheet), ...Object.keys(latestSheet)]);
+                allKeys.forEach(cellKey => {
+                    const baseEv = baseSheet[cellKey];
+                    const latestEv = latestSheet[cellKey];
+                    const fullKey = `${sName}_${cellKey}`;
+                    const isUserModified = userModifiedKeys.has(fullKey);
+
+                    if (!isCellDataEqual(baseEv, latestEv)) {
+                        const [day, member] = cellKey.split('_');
+                        if (latestEv) {
+                            currentLocalSheet[cellKey] = deepCloneObj(latestEv);
+                        } else {
+                            delete currentLocalSheet[cellKey];
+                        }
+
+                        const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
+                        const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
+
+                        detectedChanges.push({
+                            sheetName: sName,
+                            day: day || "",
+                            member: member || "",
+                            oldVal: oldDesc,
+                            newVal: newDesc,
+                            wasConflict: isUserModified
+                        });
+                    }
+                });
+
+                monthlyDataStore[sName] = currentLocalSheet;
+            });
+
+            if (monthlyDataStore[currentSheetName]) {
+                scheduleMatrix = deepCloneObj(monthlyDataStore[currentSheetName]);
+            }
+
+            if (detectedChanges.length > 0) {
+                renderAllScheduleViews();
+                return { hasChanges: true, changes: detectedChanges };
+            }
+
+            return { hasChanges: false, changes: [] };
+        } catch (err) {
+            console.warn("외부 구글 시트 변경 확인 중:", err);
+            return { hasChanges: false, changes: [] };
+        }
+    }
+
     async function saveToGoogleSheet() {
         if (!googleScriptUrl || !isSheetConnected) {
             openStartupFileModal();
@@ -3230,6 +3451,22 @@ function doPost(e) {
             return;
         }
 
+        if (currentSheetName) {
+            monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
+        }
+
+        showToast("저장 전 구글 시트 최신 변경 사항을 확인 중...", "info");
+        const checkResult = await detectExternalSheetChangesAndMerge();
+        if (checkResult.hasChanges) {
+            showConflictModal(checkResult.changes);
+            showToast("다른 사용자가 수정한 내역이 감지되어 저장이 중단되었습니다.", "error");
+            return;
+        }
+
+        await executeSaveToGoogleSheetPipeline();
+    }
+
+    async function executeSaveToGoogleSheetPipeline() {
         try {
             if (currentSheetName) {
                 monthlyDataStore[currentSheetName] = deepCloneObj(scheduleMatrix);
@@ -3375,6 +3612,7 @@ function doPost(e) {
                 })
             });
 
+            createBaseSnapshot();
             updateHeaderConnectedStatus(TARGET_SPREADSHEET_TITLE);
             showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}]에 저장되었습니다!`, "success");
         } catch (err) {
