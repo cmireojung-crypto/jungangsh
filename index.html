@@ -955,7 +955,10 @@ function doPost(e) {
     // 동시 수정 충돌 감지용 기준 스냅샷 및 사용자 수정 추적 키
     let baseSnapshotStore = {};
     let userModifiedKeys = new Set();
+    let isSavingInProgress = false;
+    let lastLocalSaveTimestamp = 0;
 
+    // 연도별 주요 공휴일 데이터 (음력 명절·대체공휴일 포함)
     const holidaysByYear = {
         // 2025년 공휴일
         "2025-1-1": "신정", "2025-1-28": "설날연휴", "2025-1-29": "설날", "2025-1-30": "설날연휴",
@@ -3220,7 +3223,12 @@ function doPost(e) {
 
     async function detectExternalSheetChangesAndMerge() {
         try {
-            const res = await fetch(googleScriptUrl, { method: "GET" });
+            // 방금 저장한 직후(3초 이내)에는 구글 서버 반영 지연을 감안하여 거짓 충돌 방지
+            if (Date.now() - lastLocalSaveTimestamp < 3000) {
+                return { hasConflict: false, changes: [] };
+            }
+
+            const res = await fetch(`${googleScriptUrl}?t=${Date.now()}`, { method: "GET" });
             if (!res.ok) return { hasConflict: false, changes: [] };
             const json = await res.json();
             if (!json || !json.sheets) return { hasConflict: false, changes: [] };
@@ -3242,9 +3250,12 @@ function doPost(e) {
             }
 
             const remoteSheetNames = Object.keys(sheetRowsMap).filter(s => !s.startsWith('_') && s.includes('월'));
+            if (remoteSheetNames.length === 0) return { hasConflict: false, changes: [] };
+
             const latestRemoteStore = parseGoogleSheetRowsData(sheetRowsMap, remoteSheetNames, remoteMembers);
 
-            const detectedChanges = [];
+            const trueConflicts = [];
+            let silentMergedCount = 0;
 
             Object.keys(latestRemoteStore).forEach(sheetName => {
                 if (sheetName.startsWith('_')) return;
@@ -3260,27 +3271,42 @@ function doPost(e) {
                     const fullKey = `${sheetName}_${cellKey}`;
                     const isUserModified = userModifiedKeys.has(fullKey);
 
+                    // 기준 스냅샷(불러온 시점)과 최신 구글 시트가 실제로 달라졌는지 확인
                     if (!isEventEqual(baseEv, latestEv)) {
                         const [day, member] = cellKey.split('_');
-                        const wasConflict = isUserModified;
 
-                        if (latestEv) {
-                            currentLocalSheet[cellKey] = deepClone(latestEv);
+                        if (isUserModified) {
+                            // 1. 내가 수정한 칸인데 다른 사람도 동시에 수정한 경우 -> 진짜 중복 충돌!
+                            const localEv = currentLocalSheet[cellKey];
+                            // 단, 최신 시트 값이 이미 내가 입력한 값과 똑같다면 충돌이 아님
+                            if (!isEventEqual(localEv, latestEv)) {
+                                if (latestEv) {
+                                    currentLocalSheet[cellKey] = deepClone(latestEv);
+                                } else {
+                                    delete currentLocalSheet[cellKey];
+                                }
+
+                                const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
+                                const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
+
+                                trueConflicts.push({
+                                    sheetName,
+                                    day,
+                                    member,
+                                    oldVal: oldDesc,
+                                    newVal: newDesc,
+                                    wasConflict: true
+                                });
+                            }
                         } else {
-                            delete currentLocalSheet[cellKey];
+                            // 2. 내가 건드리지 않은 칸을 다른 사람이 수정한 경우 -> 충돌 없이 조용히 최신 반영
+                            if (latestEv) {
+                                currentLocalSheet[cellKey] = deepClone(latestEv);
+                            } else {
+                                delete currentLocalSheet[cellKey];
+                            }
+                            silentMergedCount++;
                         }
-
-                        const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
-                        const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
-
-                        detectedChanges.push({
-                            sheetName,
-                            day,
-                            member,
-                            oldVal: oldDesc,
-                            newVal: newDesc,
-                            wasConflict
-                        });
                     }
                 });
 
@@ -3291,11 +3317,15 @@ function doPost(e) {
                 scheduleMatrix = monthlyDataStore[currentSheetName];
             }
 
-            if (detectedChanges.length > 0) {
+            if (silentMergedCount > 0 || trueConflicts.length > 0) {
                 renderAllScheduleViews();
+            }
+
+            // 진짜 중복 충돌(내가 고친 칸과 남이 고친 칸이 겹친 경우)만 알림창 표시
+            if (trueConflicts.length > 0) {
                 return {
                     hasConflict: true,
-                    changes: detectedChanges,
+                    changes: trueConflicts,
                     sheetTitle: json.title || TARGET_SPREADSHEET_TITLE
                 };
             }
@@ -3574,6 +3604,11 @@ function doPost(e) {
     }
 
     async function saveToGoogleSheet() {
+        if (isSavingInProgress) {
+            showToast("이미 저장이 진행 중입니다. 잠시만 기다려 주세요.", "info");
+            return;
+        }
+
         if (!googleScriptUrl || !isSheetConnected) {
             openStartupFileModal();
             showToast("먼저 구글 시트 웹 앱 URL을 연결해 주세요.", "error");
@@ -3584,15 +3619,20 @@ function doPost(e) {
             monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
         }
 
-        // 저장 직전 다른 사용자가 구글 시트를 먼저 수정했는지 실시간 비교 (충돌 시 저장 차단 및 알림창 표시)
-        showToast("구글 시트 최신 변경사항 확인 중...", "info");
-        const checkResult = await detectExternalSheetChangesAndMerge();
-        if (checkResult.hasConflict) {
-            showConflictModal(checkResult.changes, checkResult.sheetTitle);
-            return;
-        }
+        isSavingInProgress = true;
+        try {
+            // 저장 직전 다른 사용자가 내가 수정한 칸을 먼저 수정했는지 실시간 비교
+            const checkResult = await detectExternalSheetChangesAndMerge();
+            if (checkResult.hasConflict) {
+                isSavingInProgress = false;
+                showConflictModal(checkResult.changes, checkResult.sheetTitle);
+                return;
+            }
 
-        await executeSaveToGoogleSheetPipeline();
+            await executeSaveToGoogleSheetPipeline();
+        } finally {
+            isSavingInProgress = false;
+        }
     }
 
     async function executeSaveToGoogleSheetPipeline() {
@@ -3741,6 +3781,7 @@ function doPost(e) {
                 })
             });
 
+            lastLocalSaveTimestamp = Date.now();
             createBaseSnapshot();
             updateHeaderConnectedStatus(TARGET_SPREADSHEET_TITLE);
             showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}]에 저장되었습니다!`, "success");
