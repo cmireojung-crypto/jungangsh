@@ -1042,8 +1042,84 @@ function doPost(e) {
     let scheduleMatrix = {};
     let currentManagingTeam = null;
 
+    // [성능 최적화 1] 월별 인원 명단 캐시 및 무효화 함수
+    let memberCache = {};
+    function invalidateMemberCache() {
+        memberCache = {};
+    }
+
+    function getCachedMembers(month, year = currentYear) {
+        const key = `${year}-${month}`;
+        if (!memberCache[key]) {
+            memberCache[key] = getMembersForMonth(month, year);
+        }
+        return memberCache[key];
+    }
+
+    // [성능 최적화 2] 고속 딥 카피 (structuredClone + 폴백)
     function deepClone(obj) {
-        return JSON.parse(JSON.stringify(obj || {}));
+        if (!obj) return {};
+        if (typeof structuredClone === "function") {
+            try {
+                return structuredClone(obj);
+            } catch (e) {}
+        }
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    // [성능 최적화 3] 일자별 지원 색상맵 & 팀 전체 측정기 합계 1패스(Single-Pass) 사전 집계
+    function buildMonthRenderCache(matrix, daysInMonth, allActiveMembers, year, month) {
+        const dayColorMaps = {};
+        const dayEquipSums = {};
+        const groupCounters = {};
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            dayColorMaps[d] = {};
+            dayEquipSums[d] = { noise: 0, highFlow: 0, lowFlow: 0 };
+            groupCounters[d] = 0;
+        }
+
+        // 1) 지원 그룹 색상맵 1회 순회 생성
+        Object.keys(matrix).forEach(key => {
+            const sepIdx = key.indexOf('_');
+            if (sepIdx === -1) return;
+            const day = parseInt(key.slice(0, sepIdx), 10);
+            if (!dayColorMaps[day]) return;
+
+            const items = getCellItems(matrix[key]);
+            items.forEach((ev, idx) => {
+                if (ev && !ev.isSupportLinked && Array.isArray(ev.supports) && ev.supports.length > 0) {
+                    const itemUid = ev.id || `${key}__item_${idx}`;
+                    if (dayColorMaps[day][itemUid] === undefined) {
+                        dayColorMaps[day][itemUid] = groupCounters[day] % SUPPORT_COLOR_PALETTES.length;
+                        groupCounters[day]++;
+                    }
+                }
+            });
+        });
+
+        // 2) 팀 전체 활성 인원 기준 일자별 측정기 합계 1회 사전 집계 (내 일정 필터 시에도 당일 총 대수 정확 유지)
+        for (let d = 1; d <= daysInMonth; d++) {
+            allActiveMembers.forEach(m => {
+                if (!isMemberActiveOnDate(m, month, d, year)) return;
+                const memberNameOnThisDay = getMemberNameForDate(m, month, d, year);
+                const key = `${d}_${memberNameOnThisDay}`;
+                const altKey = `${d}_${m.name}`;
+                const oldKey = m.oldName ? `${d}_${m.oldName}` : null;
+                const cellData = matrix[key] || matrix[altKey] || (oldKey ? matrix[oldKey] : null);
+                const items = getCellItems(cellData);
+
+                items.forEach(ev => {
+                    if (ev && !ev.isSupportLinked && ev.equipments) {
+                        dayEquipSums[d].noise += (Number(ev.equipments.noise) || 0);
+                        dayEquipSums[d].highFlow += (Number(ev.equipments.highFlow) || 0);
+                        dayEquipSums[d].lowFlow += (Number(ev.equipments.lowFlow) || 0);
+                    }
+                });
+            });
+        }
+
+        return { dayColorMaps, dayEquipSums };
     }
 
     function createBaseSnapshot() {
@@ -1217,7 +1293,7 @@ function doPost(e) {
     function renderMyMemberFilterOptions() {
         const select = document.getElementById('myMemberFilterSelect');
         if (!select) return;
-        const monthMembers = getMembersForMonth(currentMonth);
+        const monthMembers = getCachedMembers(currentMonth, currentYear);
         let html = `<option value="ALL">전체 인원 보기</option>`;
         monthMembers.forEach(m => {
             const activeName = getMemberNameForMonth(m, currentMonth);
@@ -1246,18 +1322,30 @@ function doPost(e) {
         }
     }
 
-    function renderAllScheduleViews() {
+    // [성능 최적화 4] 통합 UI 갱신 함수 (현재 활성화된 뷰만 렌더링하여 불필요한 DOM 생성 50% 절감)
+    function refreshUI(includeHeaderAndSelect = false) {
+        if (includeHeaderAndSelect) {
+            renderTeamHeader();
+            refreshMemberSelectionUI();
+        }
         renderMyMemberFilterOptions();
         updateViewModeUI();
-        renderMatrix();
-        renderMobileCards();
+        if (currentViewMode === "card") {
+            renderMobileCards();
+        } else {
+            renderMatrix();
+        }
+    }
+
+    function renderAllScheduleViews() {
+        refreshUI(false);
     }
 
     function renderTeamHeader() {
         const tr = document.getElementById('teamHeaderRow');
         if (!tr) return;
 
-        let monthMembers = getMembersForMonth(currentMonth);
+        let monthMembers = getCachedMembers(currentMonth, currentYear);
         if (selectedMyMemberFilter !== "ALL") {
             monthMembers = monthMembers.filter(m => getMemberNameForMonth(m, currentMonth) === selectedMyMemberFilter);
         }
@@ -1299,9 +1387,10 @@ function doPost(e) {
     }
 
     function renderMatrix() {
-        let monthMembers = getMembersForMonth(currentMonth);
+        const allMonthMembers = getCachedMembers(currentMonth, currentYear);
+        let monthMembers = allMonthMembers;
         if (selectedMyMemberFilter !== "ALL") {
-            monthMembers = monthMembers.filter(m => getMemberNameForMonth(m, currentMonth) === selectedMyMemberFilter);
+            monthMembers = allMonthMembers.filter(m => getMemberNameForMonth(m, currentMonth) === selectedMyMemberFilter);
         }
 
         const memberRow = document.getElementById('memberHeaderRow');
@@ -1362,6 +1451,9 @@ function doPost(e) {
         const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
         let rowsHtml = '';
 
+        // 1패스 사전 집계 캐시 활용 (전체 활성 인원 기준 당일 총 측정기 대수 정확 집계)
+        const { dayColorMaps, dayEquipSums } = buildMonthRenderCache(scheduleMatrix, daysInMonth, allMonthMembers, currentYear, currentMonth);
+
         const realToday = new Date();
         const isCurrentMonthToday = (realToday.getFullYear() === currentYear && (realToday.getMonth() + 1) === currentMonth);
         const todayDate = realToday.getDate();
@@ -1416,11 +1508,8 @@ function doPost(e) {
             }
 
             let cellsHtml = dateBadgeHtml;
-            const dayColorMap = getDaySupportGroupColorMap(day, scheduleMatrix);
-
-            let dayNoiseSum = 0;
-            let dayHighFlowSum = 0;
-            let dayLowFlowSum = 0;
+            const dayColorMap = dayColorMaps[day] || {};
+            const dayEquip = dayEquipSums[day] || { noise: 0, highFlow: 0, lowFlow: 0 };
 
             monthMembers.forEach(m => {
                 const isActive = isMemberActiveOnDate(m, currentMonth, day);
@@ -1440,14 +1529,6 @@ function doPost(e) {
                 const oldKey = m.oldName ? `${day}_${m.oldName}` : null;
                 const cellData = scheduleMatrix[key] || scheduleMatrix[altKey] || (oldKey ? scheduleMatrix[oldKey] : null);
                 const items = getCellItems(cellData);
-
-                items.forEach(ev => {
-                    if (ev && !ev.isSupportLinked && ev.equipments) {
-                        dayNoiseSum += (Number(ev.equipments.noise) || 0);
-                        dayHighFlowSum += (Number(ev.equipments.highFlow) || 0);
-                        dayLowFlowSum += (Number(ev.equipments.lowFlow) || 0);
-                    }
-                });
 
                 if (items.length > 0) {
                     let itemsInnerHtml = '';
@@ -1564,14 +1645,14 @@ function doPost(e) {
                 }
             });
 
-            const noiseDisplay = dayNoiseSum > 0 
-                ? `<span class="inline-block bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayNoiseSum}</span>` 
+            const noiseDisplay = dayEquip.noise > 0 
+                ? `<span class="inline-block bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayEquip.noise}</span>` 
                 : `<span class="text-slate-300 font-normal">-</span>`;
-            const highFlowDisplay = dayHighFlowSum > 0 
-                ? `<span class="inline-block bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayHighFlowSum}</span>` 
+            const highFlowDisplay = dayEquip.highFlow > 0 
+                ? `<span class="inline-block bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayEquip.highFlow}</span>` 
                 : `<span class="text-slate-300 font-normal">-</span>`;
-            const lowFlowDisplay = dayLowFlowSum > 0 
-                ? `<span class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayLowFlowSum}</span>` 
+            const lowFlowDisplay = dayEquip.lowFlow > 0 
+                ? `<span class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded font-extrabold text-xs shadow-2xs">${dayEquip.lowFlow}</span>` 
                 : `<span class="text-slate-300 font-normal">-</span>`;
 
             cellsHtml += `
@@ -1599,13 +1680,15 @@ function doPost(e) {
         const container = document.getElementById('mobileCardViewContainer');
         if (!container) return;
 
-        let monthMembers = getMembersForMonth(currentMonth);
+        const allMonthMembers = getCachedMembers(currentMonth, currentYear);
+        let monthMembers = allMonthMembers;
         if (selectedMyMemberFilter !== "ALL") {
-            monthMembers = monthMembers.filter(m => getMemberNameForMonth(m, currentMonth) === selectedMyMemberFilter);
+            monthMembers = allMonthMembers.filter(m => getMemberNameForMonth(m, currentMonth) === selectedMyMemberFilter);
         }
 
         const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
         const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+        const { dayColorMaps, dayEquipSums } = buildMonthRenderCache(scheduleMatrix, daysInMonth, allMonthMembers, currentYear, currentMonth);
         const realToday = new Date();
         const isCurrentMonthToday = (realToday.getFullYear() === currentYear && (realToday.getMonth() + 1) === currentMonth);
         const todayDate = realToday.getDate();
@@ -1619,11 +1702,9 @@ function doPost(e) {
             const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
             const isHoliday = isWeekend || Boolean(holidayName);
             const isToday = isCurrentMonthToday && (day === todayDate);
-            const dayColorMap = getDaySupportGroupColorMap(day, scheduleMatrix);
+            const dayColorMap = dayColorMaps[day] || {};
+            const dayEquip = dayEquipSums[day] || { noise: 0, highFlow: 0, lowFlow: 0 };
 
-            let dayNoiseSum = 0;
-            let dayHighFlowSum = 0;
-            let dayLowFlowSum = 0;
             let memberCardsHtml = '';
 
             monthMembers.forEach(m => {
@@ -1635,14 +1716,6 @@ function doPost(e) {
                 const oldKey = m.oldName ? `${day}_${m.oldName}` : null;
                 const cellData = scheduleMatrix[key] || scheduleMatrix[altKey] || (oldKey ? scheduleMatrix[oldKey] : null);
                 const items = getCellItems(cellData);
-
-                items.forEach(ev => {
-                    if (ev && !ev.isSupportLinked && ev.equipments) {
-                        dayNoiseSum += (Number(ev.equipments.noise) || 0);
-                        dayHighFlowSum += (Number(ev.equipments.highFlow) || 0);
-                        dayLowFlowSum += (Number(ev.equipments.lowFlow) || 0);
-                    }
-                });
 
                 if (items.length === 0 && selectedMyMemberFilter === "ALL") return;
 
@@ -1736,11 +1809,11 @@ function doPost(e) {
                 ? selectedMyMemberFilter
                 : (monthMembers[0] ? getMemberNameForMonth(monthMembers[0], currentMonth) : "");
 
-            const equipSummaryChips = (dayNoiseSum > 0 || dayHighFlowSum > 0 || dayLowFlowSum > 0)
+            const equipSummaryChips = (dayEquip.noise > 0 || dayEquip.highFlow > 0 || dayEquip.lowFlow > 0)
                 ? `<div class="flex items-center space-x-1.5 text-[10px] font-bold">
-                    ${dayNoiseSum > 0 ? `<span class="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">소음:${dayNoiseSum}</span>` : ''}
-                    ${dayHighFlowSum > 0 ? `<span class="bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded">고:${dayHighFlowSum}</span>` : ''}
-                    ${dayLowFlowSum > 0 ? `<span class="bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded">저:${dayLowFlowSum}</span>` : ''}
+                    ${dayEquip.noise > 0 ? `<span class="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">소음:${dayEquip.noise}</span>` : ''}
+                    ${dayEquip.highFlow > 0 ? `<span class="bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded">고:${dayEquip.highFlow}</span>` : ''}
+                    ${dayEquip.lowFlow > 0 ? `<span class="bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded">저:${dayEquip.lowFlow}</span>` : ''}
                    </div>`
                 : '';
 
@@ -1930,12 +2003,11 @@ function doPost(e) {
 
         teamMembers.splice(memberIdx, 1);
         teamMembers.splice(realTargetIdx, 0, currentMember);
+        invalidateMemberCache();
 
         renderTeamMembersList();
         populateNewMemberPositionOptions();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
     }
 
     function handleAddTeamMember(e) {
@@ -1999,11 +2071,10 @@ function doPost(e) {
         }
 
         input.value = '';
+        invalidateMemberCache();
         renderTeamMembersList();
         populateNewMemberPositionOptions();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
 
         showToast(`[${currentManagingTeam}] 에 ${newName} 님이 ${currentYear}년 ${joinMonth}월 ${joinDay}일부로 추가되었습니다.`, "success");
     }
@@ -2082,12 +2153,11 @@ function doPost(e) {
 
         sortMemberTransfers(memberObj);
         memberObj.team = toTeam;
+        invalidateMemberCache();
 
         closeTransferModal();
         renderTeamMembersList();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
 
         showToast(`${memberObj.name} 님이 [${currentYear}년 ${transferMonth}월 ${transferDay}일] 부로 ${toTeam}(으)로 이동 설정되었습니다.`, "success");
     }
@@ -2159,10 +2229,9 @@ function doPost(e) {
         }
 
         closeDeleteModal();
+        invalidateMemberCache();
         renderTeamMembersList();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
     }
 
     function openStartupFileModal() {
@@ -2328,9 +2397,7 @@ function doPost(e) {
 
         renderYearSelector();
         renderSheetTabs();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
         showToast(`${currentYear}년 일정표로 전환되었습니다.`);
     }
 
@@ -2496,9 +2563,7 @@ function doPost(e) {
 
         renderYearSelector();
         renderSheetTabs();
-        renderTeamHeader();
-        refreshMemberSelectionUI();
-        renderAllScheduleViews();
+        refreshUI(true);
         showToast(`${currentSheetName} 시트로 전환되었습니다.`);
     }
 
@@ -2617,7 +2682,7 @@ function doPost(e) {
         const container = document.getElementById('supportCheckboxContainer');
         if (!container) return;
 
-        const monthMembers = getMembersForMonth(currentMonth);
+        const monthMembers = getCachedMembers(currentMonth, currentYear);
         const selectableMembers = monthMembers.filter(m => {
             const activeName = getMemberNameForMonth(m, currentMonth);
             return activeName !== currentMemberName;
@@ -2685,7 +2750,7 @@ function doPost(e) {
 
         const memberSelect = document.getElementById('modalMemberSelect');
         if (memberSelect) {
-            const monthMembers = getMembersForMonth(currentMonth);
+            const monthMembers = getCachedMembers(currentMonth, currentYear);
             memberSelect.innerHTML = monthMembers.map(m => {
                 const activeName = getMemberNameForMonth(m, currentMonth);
                 return `<option value="${escapeAttr(activeName)}" ${activeName === memberName ? 'selected' : ''}>${escapeHtml(activeName)}</option>`;
@@ -2893,10 +2958,10 @@ function doPost(e) {
         memberObj.changeYear = currentYear;
         memberObj.changeMonth = currentMonth;
         memberObj.changeStartDay = effectiveDay;
+        invalidateMemberCache();
 
         closeMemberRenameModal();
-        renderTeamHeader();
-        renderAllScheduleViews();
+        refreshUI(true);
         showToast(`${memberObj.oldName} 님의 이름이 [${currentYear}년 ${currentMonth}월 ${effectiveDay}일] 부로 ${newName}(으)로 변경되었습니다.`, "success");
     }
 
@@ -2936,6 +3001,7 @@ function doPost(e) {
                 return;
             }
 
+            ensureYearSheetsExist(currentYear);
             let appliedCount = 0;
 
             for (let m = startMonth; m <= endMonth; m++) {
@@ -3277,6 +3343,7 @@ function doPost(e) {
                         const parsed = JSON.parse(jsonRow[1]);
                         if (Array.isArray(parsed) && parsed.length > 0) {
                             teamMembers = parsed;
+                            invalidateMemberCache();
                         }
                     } catch (e) {
                         console.warn("구글 시트 메타데이터 파싱 오류:", e);
@@ -3328,9 +3395,7 @@ function doPost(e) {
             updateScriptUrlUI();
             renderYearSelector();
             renderSheetTabs();
-            renderTeamHeader();
-            refreshMemberSelectionUI();
-            renderAllScheduleViews();
+            refreshUI(true);
             closeStartupFileModal();
 
             showToast(`구글 시트 [${json.title || TARGET_SPREADSHEET_TITLE}] 불러오기 완료!`, "success");
@@ -3552,7 +3617,7 @@ function doPost(e) {
                 const daysInMonth = new Date(sheetYear, monthNum, 0).getDate();
                 const sheetMatrix = monthlyDataStore[sheetName] || {};
 
-                const monthMembers = getMembersForMonth(monthNum, sheetYear);
+                const monthMembers = getCachedMembers(monthNum, sheetYear);
                 const managerMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "부장");
                 const measureMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "측정팀");
                 const csMembers = monthMembers.filter(m => getMemberTeamForMonth(m, monthNum, sheetYear) === "CS사업팀");
