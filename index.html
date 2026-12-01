@@ -296,8 +296,8 @@
                 <div class="font-bold flex items-center text-amber-800">
                     <i class="fa-solid fa-shield-halved mr-1.5"></i> 안전 병합 안내
                 </div>
-                <div>• <strong class="text-rose-700">중복 충돌 칸</strong>: 다른 팀원이 먼저 수정한 최신 구글 시트 내용으로 우선 반영됩니다.</div>
-                <div>• <strong class="text-emerald-700">비충돌 칸</strong>: 내가 새로 입력한 고유 일정은 그대로 안전하게 유지됩니다.</div>
+                <div>• <strong class="text-rose-700">중복 충돌 칸</strong>: 다른 팀원이 먼저 저장한 최신 구글 시트 내용으로 우선 반영됩니다. (내 입력으로 덮어쓰지 않음)</div>
+                <div>• <strong class="text-emerald-700">비충돌 칸</strong>: 내가 새로 입력한 다른 날짜·담당자 일정은 그대로 안전하게 유지됩니다.</div>
             </div>
 
             <div>
@@ -311,7 +311,7 @@
                 </button>
                 <button type="button" onclick="confirmAndSaveAfterMerge()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold shadow transition flex items-center space-x-1.5">
                     <i class="fa-solid fa-code-merge"></i>
-                    <span>최신 시트 반영 후 안전 저장</span>
+                    <span>먼저 저장된 시트 반영 후 안전 저장</span>
                 </button>
             </div>
         </div>
@@ -3195,15 +3195,15 @@ function doPost(e) {
         if (countEl) countEl.innerText = changes.length;
 
         listEl.innerHTML = changes.map(c => `
-            <div class="p-2 rounded bg-white border ${c.wasConflict ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'}">
-                <div class="flex items-center justify-between font-bold mb-1 text-[11px]">
+            <div class="p-2.5 rounded bg-white border ${c.wasConflict ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} space-y-1">
+                <div class="flex items-center justify-between font-bold text-[11px]">
                     <span class="text-slate-800">[${escapeHtml(c.sheetName)}] ${escapeHtml(c.day)}일 - ${escapeHtml(c.member)}</span>
-                    ${c.wasConflict ? `<span class="text-[9.5px] bg-rose-600 text-white px-1.5 py-0.2 rounded">중복 충돌</span>` : `<span class="text-[9.5px] bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded">외부 수정</span>`}
+                    <span class="text-[9.5px] bg-rose-600 text-white px-1.5 py-0.5 rounded">동시 입력 중복</span>
                 </div>
-                <div class="text-[10.5px] text-slate-500">
-                    <span class="line-through text-slate-400 mr-1">${escapeHtml(c.oldVal)}</span>
-                    <i class="fa-solid fa-arrow-right text-[9px] mx-1 text-slate-400"></i>
-                    <span class="font-bold text-slate-800">${escapeHtml(c.newVal)}</span>
+                <div class="text-[10.5px] text-slate-600 space-y-0.5">
+                    <div><span class="text-slate-400">기존 상태:</span> <span class="line-through text-slate-400">${escapeHtml(c.oldVal)}</span></div>
+                    <div><span class="text-blue-700 font-bold">다른 직원 먼저 저장:</span> <span class="font-bold text-blue-800">${escapeHtml(c.newVal)}</span></div>
+                    ${c.myAttemptVal ? `<div><span class="text-rose-600 font-bold">내 입력(차단됨):</span> <span class="text-rose-700">${escapeHtml(c.myAttemptVal)}</span></div>` : ''}
                 </div>
             </div>
         `).join('');
@@ -3223,12 +3223,13 @@ function doPost(e) {
 
     async function detectExternalSheetChangesAndMerge() {
         try {
-            // 방금 저장한 직후(3초 이내)에는 구글 서버 반영 지연을 감안하여 거짓 충돌 방지
-            if (Date.now() - lastLocalSaveTimestamp < 3000) {
-                return { hasConflict: false, changes: [] };
-            }
-
-            const res = await fetch(`${googleScriptUrl}?t=${Date.now()}`, { method: "GET" });
+            // 브라우저 캐시 완전 우회(cache: 'no-store' + 난수 쿼리)로 실시간 최신 구글 시트 조회
+            const sep = googleScriptUrl.includes('?') ? '&' : '?';
+            const nocacheUrl = `${googleScriptUrl}${sep}nocache=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const res = await fetch(nocacheUrl, {
+                method: "GET",
+                cache: "no-store"
+            });
             if (!res.ok) return { hasConflict: false, changes: [] };
             const json = await res.json();
             if (!json || !json.sheets) return { hasConflict: false, changes: [] };
@@ -3257,13 +3258,23 @@ function doPost(e) {
             const trueConflicts = [];
             let silentMergedCount = 0;
 
-            Object.keys(latestRemoteStore).forEach(sheetName => {
+            const allSheetNames = new Set([
+                ...Object.keys(baseSnapshotStore),
+                ...Object.keys(latestRemoteStore),
+                ...Object.keys(monthlyDataStore)
+            ]);
+
+            allSheetNames.forEach(sheetName => {
                 if (sheetName.startsWith('_')) return;
                 const baseSheet = baseSnapshotStore[sheetName] || {};
                 const latestSheet = latestRemoteStore[sheetName] || {};
                 const currentLocalSheet = monthlyDataStore[sheetName] || {};
 
-                const allKeys = new Set([...Object.keys(baseSheet), ...Object.keys(latestSheet)]);
+                const allKeys = new Set([
+                    ...Object.keys(baseSheet),
+                    ...Object.keys(latestSheet),
+                    ...Object.keys(currentLocalSheet)
+                ]);
 
                 allKeys.forEach(cellKey => {
                     const baseEv = baseSheet[cellKey];
@@ -3271,23 +3282,26 @@ function doPost(e) {
                     const fullKey = `${sheetName}_${cellKey}`;
                     const isUserModified = userModifiedKeys.has(fullKey);
 
-                    // 기준 스냅샷(불러온 시점)과 최신 구글 시트가 실제로 달라졌는지 확인
+                    // 기준 스냅샷(불러온 시점)과 최신 구글 시트가 달라졌는지 확인
                     if (!isEventEqual(baseEv, latestEv)) {
-                        const [day, member] = cellKey.split('_');
+                        const sepIdx = cellKey.indexOf('_');
+                        const day = sepIdx !== -1 ? cellKey.slice(0, sepIdx) : cellKey;
+                        const member = sepIdx !== -1 ? cellKey.slice(sepIdx + 1) : '';
 
                         if (isUserModified) {
-                            // 1. 내가 수정한 칸인데 다른 사람도 동시에 수정한 경우 -> 진짜 중복 충돌!
+                            // 내가 수정한 칸인데 다른 직원도 먼저 저장해서 서버 값이 바뀐 경우 -> 무조건 충돌 감지!
                             const localEv = currentLocalSheet[cellKey];
-                            // 단, 최신 시트 값이 이미 내가 입력한 값과 똑같다면 충돌이 아님
                             if (!isEventEqual(localEv, latestEv)) {
+                                const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
+                                const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
+                                const myAttemptDesc = getCellItems(localEv).map(it => it.text).join(' / ') || "(삭제 시도)";
+
+                                // 먼저 저장된 최신 시트 내용으로 복원 (내 덮어쓰기 차단)
                                 if (latestEv) {
                                     currentLocalSheet[cellKey] = deepClone(latestEv);
                                 } else {
                                     delete currentLocalSheet[cellKey];
                                 }
-
-                                const oldDesc = getCellItems(baseEv).map(it => it.text).join(' / ') || "(빈칸)";
-                                const newDesc = getCellItems(latestEv).map(it => it.text).join(' / ') || "(삭제됨)";
 
                                 trueConflicts.push({
                                     sheetName,
@@ -3295,11 +3309,12 @@ function doPost(e) {
                                     member,
                                     oldVal: oldDesc,
                                     newVal: newDesc,
+                                    myAttemptVal: myAttemptDesc,
                                     wasConflict: true
                                 });
                             }
                         } else {
-                            // 2. 내가 건드리지 않은 칸을 다른 사람이 수정한 경우 -> 충돌 없이 조용히 최신 반영
+                            // 내가 손대지 않은 다른 칸을 다른 직원이 수정한 경우 -> 조용히 최신 반영
                             if (latestEv) {
                                 currentLocalSheet[cellKey] = deepClone(latestEv);
                             } else {
@@ -3321,7 +3336,6 @@ function doPost(e) {
                 renderAllScheduleViews();
             }
 
-            // 진짜 중복 충돌(내가 고친 칸과 남이 고친 칸이 겹친 경우)만 알림창 표시
             if (trueConflicts.length > 0) {
                 return {
                     hasConflict: true,
@@ -3352,7 +3366,9 @@ function doPost(e) {
 
         try {
             showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}] 데이터를 불러오는 중...`, "info");
-            const res = await fetch(googleScriptUrl, { method: "GET" });
+            const sep = googleScriptUrl.includes('?') ? '&' : '?';
+            const nocacheUrl = `${googleScriptUrl}${sep}nocache=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const res = await fetch(nocacheUrl, { method: "GET", cache: "no-store" });
             if (!res.ok) {
                 throw new Error(`HTTP ${res.status}`);
             }
