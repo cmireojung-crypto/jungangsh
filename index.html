@@ -26,80 +26,80 @@
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
         /* 2중 헤더 및 일자 열 틀고정 (Sticky Freeze Pane) */
-        .freeze-corner-1 {
-            position: sticky;
-            top: 0;
-            left: 0;
-            z-index: 50;
-            height: 40px;
-            box-sizing: border-box;
-        }
-        .freeze-top-1 {
-            position: sticky;
-            top: 0;
-            z-index: 30;
-            height: 40px;
-            box-sizing: border-box;
-        }
-        .freeze-corner-2 {
-            position: sticky;
-            top: 40px;
-            left: 0;
-            z-index: 50;
-            height: 40px;
-            box-sizing: border-box;
-        }
-        .freeze-top-2 {
-            position: sticky;
-            top: 40px;
-            z-index: 30;
-            height: 40px;
-            box-sizing: border-box;
-        }
-        .freeze-col-date {
-            position: sticky;
-            left: 0;
-            z-index: 20;
-        }
-
-        /* 스마트폰 가로모드(Landscape) 상단 고정 영역 슬림화하여 본문 가독성 극대화 */
+        /* 스마트폰 가로모드(Landscape) 상단 고정 영역 1줄 압축 및 우측 버튼 잘림 방지 */
         @media (orientation: landscape) and (max-height: 540px) {
             header > div {
-                height: 2.35rem !important;
-                padding-left: 0.65rem !important;
-                padding-right: 0.65rem !important;
+                height: 2.25rem !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
+                gap: 0.25rem !important;
             }
             header .brand-icon-box {
-                padding: 0.3rem !important;
+                padding: 0.25rem !important;
             }
             header h1 {
-                font-size: 0.8rem !important;
+                font-size: 0.75rem !important;
             }
             #loadedFileName {
                 display: none !important;
             }
+            header button {
+                padding: 0.25rem 0.45rem !important;
+                font-size: 11px !important;
+            }
+            header button span {
+                display: inline !important;
+            }
+            #btnApkGuide {
+                display: none !important;
+            }
             #topControlBar {
-                padding-top: 0.25rem !important;
-                padding-bottom: 0.25rem !important;
-                padding-left: 0.65rem !important;
-                padding-right: 0.65rem !important;
+                padding: 0.2rem 0.5rem !important;
                 gap: 0.25rem !important;
+            }
+            #topControlRow1 {
+                flex-wrap: nowrap !important;
+                gap: 0.35rem !important;
+                align-items: center !important;
+            }
+            #topControlRow1 .sheet-tabs-wrapper {
+                flex: 1 1 0% !important;
+                min-width: 0 !important;
+            }
+            #yearSelect {
+                padding: 0.15rem 0.35rem !important;
+                font-size: 11px !important;
+            }
+            #sheetTabs button {
+                padding: 0.15rem 0.45rem !important;
+                font-size: 11px !important;
+            }
+            #myMemberFilterBox {
+                padding: 0.15rem 0.35rem !important;
+            }
+            #myMemberFilterSelect {
+                font-size: 11px !important;
+                max-width: 6.2rem !important;
+            }
+            #viewModeSwitchBox button {
+                padding: 0.15rem 0.4rem !important;
+                font-size: 10.5px !important;
             }
             #legendSubRow {
                 display: none !important;
             }
             #mainContentArea {
-                padding: 0.35rem !important;
+                padding: 0.3rem !important;
             }
             .freeze-corner-1, .freeze-top-1 {
-                height: 28px !important;
+                height: 26px !important;
                 padding-top: 2px !important;
                 padding-bottom: 2px !important;
                 font-size: 10px !important;
             }
             .freeze-corner-2, .freeze-top-2 {
-                top: 28px !important;
-                height: 28px !important;
+                top: 26px !important;
+                height: 26px !important;
                 padding-top: 2px !important;
                 padding-bottom: 2px !important;
                 font-size: 10.5px !important;
@@ -150,8 +150,8 @@
 <!-- SHEET TABS, MOBILE VIEW TOGGLE & MY FILTER BAR -->
 <div id="topControlBar" class="bg-white border-b border-slate-200 px-3 sm:px-6 py-2 flex flex-col gap-2 text-xs shrink-0">
     <!-- Row 1: Year, Sheet Tabs, View Mode & My Filter -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center space-x-2 overflow-x-auto custom-scrollbar py-0.5 max-w-full">
+    <div id="topControlRow1" class="flex flex-wrap items-center justify-between gap-2">
+        <div class="sheet-tabs-wrapper flex items-center space-x-1.5 overflow-x-auto custom-scrollbar py-0.5 max-w-full">
             <div class="flex items-center space-x-1 shrink-0">
                 <label for="yearSelect" class="text-slate-500 font-medium hidden sm:inline">연도:</label>
                 <select id="yearSelect" class="bg-slate-100 border border-slate-300 text-slate-800 font-bold rounded-md px-2 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"></select>
@@ -161,9 +161,9 @@
         </div>
 
         <!-- Mobile / My Schedule Filter Controls -->
-        <div class="flex items-center space-x-2 shrink-0 ml-auto">
+        <div class="flex items-center space-x-1.5 shrink-0 ml-auto">
             <!-- 내 일정 필터 -->
-            <div class="flex items-center space-x-1 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1">
+            <div id="myMemberFilterBox" class="flex items-center space-x-1 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1">
                 <i class="fa-solid fa-user-check text-blue-600 text-[11px]"></i>
                 <select id="myMemberFilterSelect" class="bg-transparent text-blue-950 font-bold text-xs outline-none cursor-pointer">
                     <option value="ALL">전체 인원 보기</option>
@@ -171,12 +171,12 @@
             </div>
 
             <!-- 보기 모드 전환 버튼 (카드 뷰 vs 전체 표) -->
-            <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5">
-                <button type="button" id="btnViewCard" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition flex items-center space-x-1">
+            <div id="viewModeSwitchBox" class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 shrink-0">
+                <button type="button" id="btnViewCard" class="px-2 py-1 rounded-md text-[11px] font-bold transition flex items-center space-x-1">
                     <i class="fa-solid fa-mobile-screen-button"></i>
                     <span>카드뷰</span>
                 </button>
-                <button type="button" id="btnViewTable" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition flex items-center space-x-1">
+                <button type="button" id="btnViewTable" class="px-2 py-1 rounded-md text-[11px] font-bold transition flex items-center space-x-1">
                     <i class="fa-solid fa-table"></i>
                     <span>전체표</span>
                 </button>
