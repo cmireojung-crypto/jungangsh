@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리 (v1.1.2)</title>
+    <title>작업환경부 측정팀 일정 관리 (v1.1.3)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -984,6 +984,34 @@ function doPost(e) {
             subBadge: "bg-fuchsia-200/90 text-fuchsia-900 border border-fuchsia-300",
             excelFg: "#FAE8FF",
             excelFont: "#701A75"
+        },
+        {
+            bg: "bg-teal-100 text-teal-950 border-teal-400 hover:bg-teal-200/80 ring-1 ring-teal-300 shadow-xs",
+            badge: "bg-teal-600 text-white",
+            subBadge: "bg-teal-200/90 text-teal-900 border border-teal-300",
+            excelFg: "#CCFBF1",
+            excelFont: "#134E4A"
+        },
+        {
+            bg: "bg-cyan-100 text-cyan-950 border-cyan-400 hover:bg-cyan-200/80 ring-1 ring-cyan-300 shadow-xs",
+            badge: "bg-cyan-600 text-white",
+            subBadge: "bg-cyan-200/90 text-cyan-900 border border-cyan-300",
+            excelFg: "#CFFAFE",
+            excelFont: "#164E63"
+        },
+        {
+            bg: "bg-lime-100 text-lime-950 border-lime-400 hover:bg-lime-200/80 ring-1 ring-lime-300 shadow-xs",
+            badge: "bg-lime-600 text-white",
+            subBadge: "bg-lime-200/90 text-lime-900 border border-lime-300",
+            excelFg: "#ECFCCB",
+            excelFont: "#365314"
+        },
+        {
+            bg: "bg-violet-100 text-violet-950 border-violet-400 hover:bg-violet-200/80 ring-1 ring-violet-300 shadow-xs",
+            badge: "bg-violet-600 text-white",
+            subBadge: "bg-violet-200/90 text-violet-900 border border-violet-300",
+            excelFg: "#EDE9FE",
+            excelFont: "#4C1D95"
         }
     ];
 
@@ -1177,13 +1205,7 @@ function doPost(e) {
         const dayEquipSums = {};
         const groupCounters = {};
 
-        for (let d = 1; d <= daysInMonth; d++) {
-            dayColorMaps[d] = {};
-            dayEquipSums[d] = { noise: 0, highFlow: 0, lowFlow: 0 };
-            groupCounters[d] = 0;
-        }
-
-        // 1) 지원 그룹 색상맵 1회 순회 생성
+        // 1) 지원 그룹 색상맵 1회 순회 생성 (주 일정 ID 및 parentKey 양방향 등록으로 색상 불일치 원천 차단)
         Object.keys(matrix).forEach(key => {
             const sepIdx = key.indexOf('_');
             if (sepIdx === -1) return;
@@ -1194,8 +1216,14 @@ function doPost(e) {
             items.forEach((ev, idx) => {
                 if (ev && !ev.isSupportLinked && Array.isArray(ev.supports) && ev.supports.length > 0) {
                     const itemUid = ev.id || `${key}__item_${idx}`;
+                    const fallbackKey = `${key}__item_${idx}`;
                     if (dayColorMaps[day][itemUid] === undefined) {
-                        dayColorMaps[day][itemUid] = groupCounters[day] % SUPPORT_COLOR_PALETTES.length;
+                        const assignedPaletteIdx = groupCounters[day] % SUPPORT_COLOR_PALETTES.length;
+                        dayColorMaps[day][itemUid] = assignedPaletteIdx;
+                        dayColorMaps[day][fallbackKey] = assignedPaletteIdx;
+                        if (dayColorMaps[day][key] === undefined) {
+                            dayColorMaps[day][key] = assignedPaletteIdx;
+                        }
                         groupCounters[day]++;
                     }
                 }
@@ -1384,8 +1412,14 @@ function doPost(e) {
                 items.forEach((ev, idx) => {
                     if (ev && !ev.isSupportLinked && Array.isArray(ev.supports) && ev.supports.length > 0) {
                         const itemUid = ev.id || `${key}__item_${idx}`;
+                        const fallbackKey = `${key}__item_${idx}`;
                         if (colorMap[itemUid] === undefined) {
-                            colorMap[itemUid] = groupIdx % SUPPORT_COLOR_PALETTES.length;
+                            const assignedIdx = groupIdx % SUPPORT_COLOR_PALETTES.length;
+                            colorMap[itemUid] = assignedIdx;
+                            colorMap[fallbackKey] = assignedIdx;
+                            if (colorMap[key] === undefined) {
+                                colorMap[key] = assignedIdx;
+                            }
                             groupIdx++;
                         }
                     }
@@ -1646,7 +1680,9 @@ function doPost(e) {
 
                         if (isLinkedSupport) {
                             const parentItemUid = eventData.parentItemId || eventData.parentKey || "";
-                            const pIdx = dayColorMap[parentItemUid] !== undefined ? dayColorMap[parentItemUid] : 0;
+                            const pIdx = dayColorMap[parentItemUid] !== undefined
+                                ? dayColorMap[parentItemUid]
+                                : (eventData.parentKey && dayColorMap[eventData.parentKey] !== undefined ? dayColorMap[eventData.parentKey] : 0);
                             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                             const fromLabel = eventData.parentMember ? `<span class="text-[9.5px] opacity-80 mt-0.5 block">${escapeHtml(eventData.parentMember)} 지원</span>` : '';
 
@@ -1843,7 +1879,9 @@ function doPost(e) {
 
                         if (isLinked) {
                             const pUid = ev.parentItemId || ev.parentKey || "";
-                            const pIdx = dayColorMap[pUid] !== undefined ? dayColorMap[pUid] : 0;
+                            const pIdx = dayColorMap[pUid] !== undefined
+                                ? dayColorMap[pUid]
+                                : (ev.parentKey && dayColorMap[ev.parentKey] !== undefined ? dayColorMap[ev.parentKey] : 0);
                             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                             cardBg = palette.bg;
                             badgeColor = palette.badge;
@@ -3826,8 +3864,11 @@ function doPost(e) {
                             if (!k.startsWith(dayPrefix)) return;
                             const parentMemberName = k.slice(dayPrefix.length);
                             const pItems = getCellItems(targetMatrix[k]);
-                            pItems.forEach(pEv => {
+                            pItems.forEach((pEv, pIdx) => {
                                 if (!pEv.isSupportLinked && Array.isArray(pEv.supports) && pEv.supports.length > 0) {
+                                    if (!pEv.id) {
+                                        pEv.id = `ev_relink_${dayNum}_${parentMemberName}_${pIdx}`;
+                                    }
                                     pEv.supports.forEach(supName => {
                                         const supCellKey = `${dayNum}_${supName}`;
                                         const supCellItems = getCellItems(targetMatrix[supCellKey]);
@@ -4103,7 +4144,9 @@ function doPost(e) {
 
         if (hasSupports || isLinkedSupport) {
             const parentKey = isLinkedSupport ? (ev.parentItemId || ev.parentKey || "") : cellKey;
-            const pIdx = dayColorMap[parentKey] !== undefined ? dayColorMap[parentKey] : 0;
+            const pIdx = dayColorMap[parentKey] !== undefined
+                ? dayColorMap[parentKey]
+                : (isLinkedSupport && ev.parentKey && dayColorMap[ev.parentKey] !== undefined ? dayColorMap[ev.parentKey] : 0);
             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
             bg = palette.excelFg;
             fg = palette.excelFont;
