@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리 (v1.1.4)</title>
+    <title>작업환경부 측정팀 일정 관리 (v1.1.3)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -698,24 +698,13 @@
                 <span class="text-[10.5px] text-blue-700">여러 날짜에 걸친 장기 일정</span>
             </div>
 
-            <!-- [v1.1.4] 전체 인원 공통일정 일괄 등록 토글 -->
-            <div class="flex items-center justify-between p-2 bg-teal-50/80 border border-teal-300 rounded-lg">
-                <label class="flex items-center space-x-2 cursor-pointer select-none">
-                    <input type="checkbox" id="modalAllMembersToggle" class="w-4 h-4 text-teal-600 rounded border-slate-300">
-                    <span class="text-xs font-bold text-teal-950 flex items-center">
-                        <i class="fa-solid fa-people-group mr-1.5 text-teal-600"></i>전체 인원 공통일정 일괄 등록 (교육·워크숍·회의 등)
-                    </span>
-                </label>
-                <span class="text-[10.5px] text-teal-800 font-medium">기존 일정 있는 인원 자동 제외</span>
-            </div>
-
             <!-- 단일 일자 선택 컨테이너 -->
             <div id="singleDateContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1"><i class="fa-regular fa-calendar mr-1 text-blue-600"></i>일자 선택 (날짜 변경)</label>
                     <select id="modalDaySelect" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-bold outline-none focus:ring-2 focus:ring-blue-500 bg-white"></select>
                 </div>
-                <div id="singleMemberSelectBox">
+                <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1"><i class="fa-regular fa-user mr-1 text-blue-600"></i>담당자 선택 (이름 변경)</label>
                     <select id="modalMemberSelect" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-bold outline-none focus:ring-2 focus:ring-blue-500 bg-white"></select>
                 </div>
@@ -878,44 +867,6 @@
                 </button>
             </div>
         </form>
-    </div>
-</div>
-
-<!-- [v1.1.4] COMMON EVENT BATCH DELETE CHOICE MODAL -->
-<div id="commonDeleteModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-teal-200">
-        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-            <div class="flex items-center space-x-2">
-                <i class="fa-solid fa-people-group text-teal-400"></i>
-                <h3 class="font-bold text-sm">공통일정 삭제 범위 선택</h3>
-            </div>
-            <button type="button" onclick="closeCommonDeleteModal()" class="text-slate-400 hover:text-white transition">
-                <i class="fa-solid fa-xmark text-lg"></i>
-            </button>
-        </div>
-        <div class="p-5 space-y-3.5 text-xs text-slate-700">
-            <div class="p-3 bg-teal-50 border border-teal-200 rounded-xl text-teal-950 space-y-1">
-                <div class="font-bold text-teal-800 flex items-center">
-                    <i class="fa-solid fa-circle-info mr-1.5"></i>전체 인원 공통일정으로 등록된 항목입니다
-                </div>
-                <p id="commonDeleteSummaryText" class="text-[11px] text-teal-900 leading-relaxed"></p>
-            </div>
-            <p class="text-[11.5px] text-slate-600 leading-relaxed">
-                현재 선택한 담당자만 제외할지, 아니면 해당 공통일정이 등록된 <strong>전체 인원 일정을 한 번에 일괄 삭제</strong>할지 선택해 주세요.
-            </p>
-            <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
-                <button type="button" onclick="closeCommonDeleteModal()" class="px-3.5 py-2 border border-slate-300 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition">
-                    취소
-                </button>
-                <button type="button" id="btnConfirmSingleCommonDelete" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-semibold transition">
-                    이 담당자만 삭제
-                </button>
-                <button type="button" id="btnConfirmBatchCommonDelete" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-bold shadow transition flex items-center justify-center space-x-1.5">
-                    <i class="fa-solid fa-trash-can"></i>
-                    <span>전체 인원 한 번에 일괄 삭제</span>
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -1751,10 +1702,7 @@ function doPost(e) {
                                 }
                             }
 
-                            const displayTitle = (eventData.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반|공통)\]\s*/, '');
-                            const commonBadge = eventData.isCommonBatch
-                                ? `<span class="bg-teal-600 text-white text-[9px] px-1 py-0.5 rounded font-bold mr-1">공통</span>`
-                                : '';
+                            const displayTitle = (eventData.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '');
 
                             let equipBadgeHtml = "";
                             if (eventData.equipments) {
@@ -1779,7 +1727,7 @@ function doPost(e) {
 
                             itemsInnerHtml += `
                                 <div class="p-1.5 rounded-lg border text-xs shadow-2xs pointer-events-none ${styleClass}">
-                                    <div class="font-bold leading-snug break-words whitespace-pre-line">${itemOrderBadge}${commonBadge}${catBadge}${escapeHtml(displayTitle)}</div>
+                                    <div class="font-bold leading-snug break-words whitespace-pre-line">${itemOrderBadge}${catBadge}${escapeHtml(displayTitle)}</div>
                                     ${supportBadgeHtml}
                                     ${equipBadgeHtml}
                                 </div>
@@ -1925,11 +1873,7 @@ function doPost(e) {
 
                         const titleText = isLinked
                             ? `[지원] ${ev.parentMember ? ev.parentMember + ' 님 측정 지원' : ''}`
-                            : (ev.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반|공통)\]\s*/, '');
-
-                        const commonMobileBadge = (!isLinked && ev.isCommonBatch)
-                            ? `<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-teal-600 text-white font-bold mr-1">공통</span>`
-                            : '';
+                            : (ev.text || "").replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '');
 
                         const supportText = hasSupports
                             ? `<span class="inline-flex items-center text-[10px] bg-white/80 text-indigo-900 px-1.5 py-0.5 rounded font-bold mt-1 mr-1"><i class="fa-solid fa-users mr-1 text-[9px]"></i>지원: ${escapeHtml(ev.supports.join(', '))}</span>`
@@ -1954,10 +1898,7 @@ function doPost(e) {
                                         <span class="font-extrabold text-xs text-slate-900">${escapeHtml(memberNameOnThisDay)}</span>
                                         <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/70 text-slate-600 font-medium">${escapeHtml(teamName)}</span>
                                     </div>
-                                    <div class="flex items-center">
-                                        ${commonMobileBadge}
-                                        <span class="text-[10px] px-2 py-0.5 rounded font-bold ${badgeColor}">${isLinked ? '지원' : escapeHtml(cat)}</span>
-                                    </div>
+                                    <span class="text-[10px] px-2 py-0.5 rounded font-bold ${badgeColor}">${isLinked ? '지원' : escapeHtml(cat)}</span>
                                 </div>
                                 <div class="font-bold text-xs leading-snug break-words">${escapeHtml(titleText)}</div>
                                 <div class="flex flex-wrap items-center gap-1">${supportText}${eqText}</div>
@@ -2668,11 +2609,8 @@ function doPost(e) {
         });
 
         document.getElementById('modalRangeToggle')?.addEventListener('change', handleRangeToggleChange);
-        document.getElementById('modalAllMembersToggle')?.addEventListener('change', handleAllMembersToggleChange);
         document.getElementById('modalRangeStartMonth')?.addEventListener('change', populateRangeStartDays);
         document.getElementById('modalRangeEndMonth')?.addEventListener('change', populateRangeEndDays);
-        document.getElementById('btnConfirmSingleCommonDelete')?.addEventListener('click', () => executeSingleCellDelete(pendingCommonDeleteCtx));
-        document.getElementById('btnConfirmBatchCommonDelete')?.addEventListener('click', () => executeBatchCommonDelete(pendingCommonDeleteCtx));
 
         document.getElementById('btnAddNewItemInCell')?.addEventListener('click', () => {
             setupModalForItemIndex(-1);
@@ -2737,8 +2675,10 @@ function doPost(e) {
         const container = document.getElementById('sheetTabs');
         if (!container) return;
 
-        const yearPrefix = `${currentYear}-`;
-        const yearSheets = sheetsList.filter(s => s.startsWith(yearPrefix));
+        const yearSheets = sheetsList.filter(name => {
+            const parsed = parseSheetYearMonth(name);
+            return parsed.year === currentYear && parsed.year >= 2026;
+        });
 
         container.innerHTML = yearSheets.map(name => {
             const isActive = (name === currentSheetName);
@@ -2759,9 +2699,13 @@ function doPost(e) {
         }
 
         currentSheetName = name;
-        const parsedYM = parseSheetYearMonth(name);
-        currentYear = parsedYM.year;
-        currentMonth = parsedYM.month;
+        const parsed = parseSheetYearMonth(name);
+        if (parsed.year <= 2025) {
+            showToast("2025년 이전 시트는 접근이 제한되어 있습니다.", "error");
+            return;
+        }
+        currentYear = parsed.year;
+        currentMonth = parsed.month;
 
         if (!monthlyDataStore[currentSheetName]) {
             monthlyDataStore[currentSheetName] = {};
@@ -2801,23 +2745,6 @@ function doPost(e) {
         } else {
             singleContainer?.classList.remove('hidden');
             rangeContainer?.classList.add('hidden');
-        }
-    }
-
-    function handleAllMembersToggleChange() {
-        const isAllMembers = Boolean(document.getElementById('modalAllMembersToggle')?.checked);
-        const memberSelectBox = document.getElementById('singleMemberSelectBox');
-        const supportSection = document.getElementById('supportSelectionSection');
-        const equipSection = document.getElementById('equipmentInputSection');
-
-        if (isAllMembers) {
-            memberSelectBox?.classList.add('opacity-40', 'pointer-events-none');
-            supportSection?.classList.add('hidden');
-            equipSection?.classList.add('hidden');
-        } else {
-            memberSelectBox?.classList.remove('opacity-40', 'pointer-events-none');
-            supportSection?.classList.remove('hidden');
-            equipSection?.classList.remove('hidden');
         }
     }
 
@@ -2971,11 +2898,6 @@ function doPost(e) {
         const rangeToggle = document.getElementById('modalRangeToggle');
         if (rangeToggle) rangeToggle.checked = false;
         handleRangeToggleChange();
-
-        const allMembersToggle = document.getElementById('modalAllMembersToggle');
-        if (allMembersToggle) allMembersToggle.checked = false;
-        handleAllMembersToggleChange();
-
         populateRangeMonthsAndDays(day);
 
         const memberSelect = document.getElementById('modalMemberSelect');
@@ -3088,13 +3010,6 @@ function doPost(e) {
         if (modal) modal.classList.add('hidden');
     }
 
-    let pendingCommonDeleteCtx = null;
-
-    function closeCommonDeleteModal() {
-        pendingCommonDeleteCtx = null;
-        document.getElementById('commonDeleteModal')?.classList.add('hidden');
-    }
-
     function handleDeleteCell() {
         const origDay = document.getElementById('origDay')?.value;
         const origMember = document.getElementById('origMember')?.value;
@@ -3105,47 +3020,6 @@ function doPost(e) {
             return;
         }
 
-        const key = `${origDay}_${origMember}`;
-        const cellData = scheduleMatrix[key];
-        const items = getCellItems(cellData);
-
-        if (currentItemIdx >= 0 && currentItemIdx < items.length) {
-            const ev = items[currentItemIdx];
-
-            // [v1.1.4] 공통일정(isCommonBatch)인 경우 이 담당자만 삭제할지 전체 인원 일괄 삭제할지 선택창 표시
-            if (ev.isCommonBatch) {
-                pendingCommonDeleteCtx = {
-                    sheetName: currentSheetName,
-                    day: origDay,
-                    member: origMember,
-                    itemIdx: currentItemIdx,
-                    batchId: ev.commonBatchId || "",
-                    text: ev.text || ""
-                };
-                const summaryEl = document.getElementById('commonDeleteSummaryText');
-                if (summaryEl) {
-                    summaryEl.innerText = `[${currentMonth}월 ${origDay}일] "${ev.text}" 공통일정을 삭제합니다.`;
-                }
-                closeModal();
-                document.getElementById('commonDeleteModal')?.classList.remove('hidden');
-                return;
-            }
-
-            executeSingleCellDelete({
-                sheetName: currentSheetName,
-                day: origDay,
-                member: origMember,
-                itemIdx: currentItemIdx
-            });
-        } else {
-            closeModal();
-        }
-    }
-
-    function executeSingleCellDelete(ctx) {
-        closeCommonDeleteModal();
-        if (!ctx) return;
-        const { day: origDay, member: origMember, itemIdx: currentItemIdx } = ctx;
         const key = `${origDay}_${origMember}`;
         const cellData = scheduleMatrix[key];
         const items = getCellItems(cellData);
@@ -3186,53 +3060,13 @@ function doPost(e) {
             markSheetDirty(currentSheetName, key);
 
             showToast(`${origDay}일 (${origMember}) 일정 #${currentItemIdx + 1} 항목이 삭제되었습니다.`, "info");
+        } else {
+            closeModal();
+            return;
         }
 
         closeModal();
         renderAllScheduleViews();
-    }
-
-    function executeBatchCommonDelete(ctx) {
-        closeCommonDeleteModal();
-        if (!ctx) return;
-
-        const { batchId, text: targetText } = ctx;
-        let deletedCount = 0;
-
-        Object.keys(monthlyDataStore).forEach(sName => {
-            if (sName.startsWith('_')) return;
-            const targetMatrix = monthlyDataStore[sName] || {};
-            Object.keys(targetMatrix).forEach(cellKey => {
-                const items = getCellItems(targetMatrix[cellKey]);
-                const filtered = items.filter(it => {
-                    if (!it.isCommonBatch) return true;
-                    if (batchId && it.commonBatchId) {
-                        if (it.commonBatchId === batchId) {
-                            deletedCount++;
-                            return false;
-                        }
-                        return true;
-                    }
-                    if ((it.text || "") === targetText) {
-                        deletedCount++;
-                        return false;
-                    }
-                    return true;
-                });
-
-                if (filtered.length !== items.length) {
-                    setCellItems(targetMatrix, cellKey, filtered);
-                    markSheetDirty(sName, cellKey);
-                }
-            });
-        });
-
-        if (monthlyDataStore[currentSheetName]) {
-            scheduleMatrix = monthlyDataStore[currentSheetName];
-        }
-
-        renderAllScheduleViews();
-        showToast(`공통일정 "${targetText}" 총 ${deletedCount}건이 전체 인원에서 일괄 삭제되었습니다!`, "success");
     }
 
     let activeRenameMemberName = null;
@@ -3296,7 +3130,6 @@ function doPost(e) {
         const currentItemIdx = parseInt(document.getElementById('currentEditItemIndex').value || "0", 10);
 
         const isRange = Boolean(document.getElementById('modalRangeToggle')?.checked);
-        const isAllMembers = Boolean(document.getElementById('modalAllMembersToggle')?.checked);
         const targetMember = document.getElementById('modalMemberSelect').value;
 
         let text = document.getElementById('modalContent').value.trim();
@@ -3309,92 +3142,6 @@ function doPost(e) {
                 showToast("일정 내용을 입력해주세요.", "error");
                 return;
             }
-        }
-
-        // [v1.1.4] 전체 인원 공통일정 일괄 등록 모드 (단일 일자 및 기간 일괄 등록 모두 지원, 기존 일정 있는 직원은 자동 제외)
-        if (isAllMembers) {
-            const startMonth = isRange ? parseInt(document.getElementById('modalRangeStartMonth').value, 10) : currentMonth;
-            const startDay = isRange ? parseInt(document.getElementById('modalRangeStartDay').value, 10) : parseInt(document.getElementById('modalDaySelect').value, 10);
-            const endMonth = isRange ? parseInt(document.getElementById('modalRangeEndMonth').value, 10) : currentMonth;
-            const endDay = isRange ? parseInt(document.getElementById('modalRangeEndDay').value, 10) : parseInt(document.getElementById('modalDaySelect').value, 10);
-            const filterType = isRange ? (document.querySelector('input[name="rangeDayFilter"]:checked')?.value || "workdays") : "all";
-
-            const startVal = startMonth * 100 + startDay;
-            const endVal = endMonth * 100 + endDay;
-
-            if (startVal > endVal) {
-                showToast("시작일이 종료일보다 늦을 수 없습니다.", "error");
-                return;
-            }
-
-            const batchId = `common_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-            let appliedCount = 0;
-            const skippedMembersSet = new Set();
-
-            for (let m = startMonth; m <= endMonth; m++) {
-                const sName = formatSheetName(currentYear, m);
-                if (!monthlyDataStore[sName]) {
-                    monthlyDataStore[sName] = {};
-                }
-                const targetMatrix = monthlyDataStore[sName];
-                const daysInMonth = new Date(currentYear, m, 0).getDate();
-                const monthMembers = getCachedMembers(m, currentYear);
-
-                const fromDay = (m === startMonth) ? startDay : 1;
-                const toDay = (m === endMonth) ? Math.min(endDay, daysInMonth) : daysInMonth;
-
-                for (let d = fromDay; d <= toDay; d++) {
-                    if (isRange && filterType === "workdays") {
-                        const dateObj = new Date(currentYear, m - 1, d);
-                        const dayOfWeek = dateObj.getDay();
-                        const isHoliday = (dayOfWeek === 0 || dayOfWeek === 6) || Boolean(getHolidayName(currentYear, m, d));
-                        if (isHoliday) continue;
-                    }
-
-                    monthMembers.forEach(mem => {
-                        if (!isMemberActiveOnDate(mem, m, d, currentYear)) return;
-                        const activeName = getMemberNameForDate(mem, m, d, currentYear);
-                        const key = `${d}_${activeName}`;
-                        const existingItems = getCellItems(targetMatrix[key]);
-
-                        // 1. 이미 등록된 내용이 있는 직원은 건너뛰어 덮어쓰기 및 충돌 모달 방지
-                        if (existingItems.length > 0) {
-                            skippedMembersSet.add(activeName);
-                            return;
-                        }
-
-                        const newItemObj = {
-                            id: `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                            text: text,
-                            category: selectedCat,
-                            supports: [],
-                            support: "",
-                            isPrimary: true,
-                            isCommonBatch: true,
-                            commonBatchId: batchId,
-                            equipments: { noise: 0, highFlow: 0, lowFlow: 0 }
-                        };
-                        setCellItems(targetMatrix, key, [newItemObj]);
-                        markSheetDirty(sName, key);
-                        appliedCount++;
-                    });
-                }
-            }
-
-            if (monthlyDataStore[currentSheetName]) {
-                scheduleMatrix = monthlyDataStore[currentSheetName];
-            }
-
-            closeModal();
-            renderAllScheduleViews();
-
-            const skippedList = Array.from(skippedMembersSet);
-            if (skippedList.length > 0) {
-                showToast(`공통일정 "${text}" ${appliedCount}건 등록 완료! (기존 일정 보유 ${skippedList.join(', ')} 제외)`, "success");
-            } else {
-                showToast(`전체 인원 공통일정 "${text}" 총 ${appliedCount}건이 일괄 등록되었습니다!`, "success");
-            }
-            return;
         }
 
         if (isRange) {
@@ -3679,7 +3426,6 @@ function doPost(e) {
                                         else if (lineText.includes("[삼성건설]")) cat = "삼성건설";
                                         else if (lineText.includes("[연차]")) cat = "연차";
 
-                                        const isCommonBatch = lineText.includes("[공통]");
                                         let supportList = [];
                                         const supMatch = lineText.match(/\(지원:\s*([^)]+)\)/);
                                         if (supMatch) {
@@ -3702,7 +3448,7 @@ function doPost(e) {
                                         const cleanText = lineText
                                             .replace(/\(지원:\s*[^)]+\)/, '')
                                             .replace(/\(측정기:\s*[^)]+\)/, '')
-                                            .replace(/\[(신규|국고|삼성건설|연차|지원|일반|공통)\]\s*/g, '')
+                                            .replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '')
                                             .trim();
 
                                         let parsedParentMember = "";
@@ -3722,7 +3468,6 @@ function doPost(e) {
                                             supports: supportList,
                                             support: supportList.join(', '),
                                             isSupportLinked: isLinked,
-                                            isCommonBatch: isCommonBatch,
                                             parentMember: parsedParentMember,
                                             parentText: parsedParentText,
                                             category: cat,
@@ -4318,7 +4063,7 @@ function doPost(e) {
         const hasSupports = Array.isArray(ev.supports) && ev.supports.length > 0;
         const supportStr = hasSupports ? ev.supports.join(', ') : (ev.support || "");
 
-        text = text.replace(/\[(신규|국고|삼성건설|연차|지원|일반|공통)\]\s*/g, '');
+        text = text.replace(/^\[(신규|국고|삼성건설|연차|지원|일반)\]\s*/, '');
 
         if (cat === "연차") {
             return text && text !== "연차" ? `[연차] ${text}` : "[연차]";
@@ -4338,10 +4083,10 @@ function doPost(e) {
             return `[지원]`;
         }
 
-        let prefix = ev.isCommonBatch ? "[공통] " : "";
-        if (cat === "신규") prefix += "[신규] ";
-        else if (cat === "국고") prefix += "[국고] ";
-        else if (cat === "삼성건설") prefix += "[삼성건설] ";
+        let prefix = "";
+        if (cat === "신규") prefix = "[신규] ";
+        else if (cat === "국고") prefix = "[국고] ";
+        else if (cat === "삼성건설") prefix = "[삼성건설] ";
 
         let res = prefix + normalizedText;
         if (supportStr) {
