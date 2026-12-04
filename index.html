@@ -25,8 +25,44 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-        /* 2중 헤더 및 일자 열 틀고정 (Sticky Freeze Pane) */
-        /* 스마트폰 가로모드(Landscape) 상단 고정 영역 1줄 압축 및 우측 버튼 잘림 방지 */
+        /* 2중 헤더(부서·이름) 및 좌측 일자 열 틀고정 (Sticky Freeze Pane) */
+        .freeze-corner-1 {
+            position: sticky;
+            top: 0;
+            left: 0;
+            z-index: 50;
+            height: 40px;
+            box-sizing: border-box;
+        }
+        .freeze-top-1 {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            height: 40px;
+            box-sizing: border-box;
+        }
+        .freeze-corner-2 {
+            position: sticky;
+            top: 40px;
+            left: 0;
+            z-index: 50;
+            height: 40px;
+            box-sizing: border-box;
+        }
+        .freeze-top-2 {
+            position: sticky;
+            top: 40px;
+            z-index: 30;
+            height: 40px;
+            box-sizing: border-box;
+        }
+        .freeze-col-date {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+        }
+
+        /* 스마트폰 가로모드(Landscape) 상단 고정 영역 1줄 압축, 틀고정 높이 최적화 및 우측 버튼 잘림 방지 */
         @media (orientation: landscape) and (max-height: 540px) {
             header > div {
                 height: 2.25rem !important;
@@ -103,6 +139,16 @@
                 padding-top: 2px !important;
                 padding-bottom: 2px !important;
                 font-size: 10.5px !important;
+            }
+            .freeze-corner-1, .freeze-corner-2, .freeze-col-date {
+                width: 3.1rem !important;
+                min-width: 3.1rem !important;
+                max-width: 3.1rem !important;
+                padding-left: 2px !important;
+                padding-right: 2px !important;
+            }
+            #matrixBody td[data-cell-day], #memberHeaderRow th[data-member-name] {
+                min-width: 115px !important;
             }
         }
     </style>
@@ -999,8 +1045,19 @@ function doPost(e) {
     // 동시 수정 충돌 감지용 기준 스냅샷 및 사용자 수정 추적 키
     let baseSnapshotStore = {};
     let userModifiedKeys = new Set();
+    let dirtySheets = new Set(); // 실제 변경이 발생한 시트만 추적하여 초고속 저장
+    let isMemberStructureDirty = false; // 인원 구성(추가·이동·퇴사·순서·개명) 변경 여부
     let isSavingInProgress = false;
     let lastLocalSaveTimestamp = 0;
+
+    function markSheetDirty(sheetName, cellKey = null) {
+        if (sheetName) dirtySheets.add(sheetName);
+        if (sheetName && cellKey) userModifiedKeys.add(`${sheetName}_${cellKey}`);
+    }
+
+    function markMemberStructureDirty() {
+        isMemberStructureDirty = true;
+    }
 
     // 연도별 주요 공휴일 데이터 (음력 명절·대체공휴일 포함)
     const holidaysByYear = {
@@ -1175,6 +1232,8 @@ function doPost(e) {
             baseSnapshotStore[sName] = deepClone(monthlyDataStore[sName] || {});
         });
         userModifiedKeys.clear();
+        dirtySheets.clear();
+        isMemberStructureDirty = false;
     }
 
     function getCellItems(cellData) {
@@ -2051,6 +2110,7 @@ function doPost(e) {
         teamMembers.splice(memberIdx, 1);
         teamMembers.splice(realTargetIdx, 0, currentMember);
         invalidateMemberCache();
+        markMemberStructureDirty();
 
         renderTeamMembersList();
         populateNewMemberPositionOptions();
@@ -2119,6 +2179,7 @@ function doPost(e) {
 
         input.value = '';
         invalidateMemberCache();
+        markMemberStructureDirty();
         renderTeamMembersList();
         populateNewMemberPositionOptions();
         refreshUI(true);
@@ -2201,6 +2262,7 @@ function doPost(e) {
         sortMemberTransfers(memberObj);
         memberObj.team = toTeam;
         invalidateMemberCache();
+        markMemberStructureDirty();
 
         closeTransferModal();
         renderTeamMembersList();
@@ -2277,6 +2339,7 @@ function doPost(e) {
 
         closeDeleteModal();
         invalidateMemberCache();
+        markMemberStructureDirty();
         renderTeamMembersList();
         refreshUI(true);
     }
@@ -2930,7 +2993,7 @@ function doPost(e) {
                         return !(it.isSupportLinked && (it.parentItemId === ev.id || it.parentKey === key));
                     });
                     setCellItems(scheduleMatrix, linkedKey, filteredTargetItems);
-                    userModifiedKeys.add(`${currentSheetName}_${linkedKey}`);
+                    markSheetDirty(currentSheetName, linkedKey);
                 });
             }
 
@@ -2942,12 +3005,12 @@ function doPost(e) {
                         pEv.support = pEv.supports.join(', ');
                     }
                 });
-                userModifiedKeys.add(`${currentSheetName}_${ev.parentKey}`);
+                markSheetDirty(currentSheetName, ev.parentKey);
             }
 
             items.splice(currentItemIdx, 1);
             setCellItems(scheduleMatrix, key, items);
-            userModifiedKeys.add(`${currentSheetName}_${key}`);
+            markSheetDirty(currentSheetName, key);
 
             showToast(`${origDay}일 (${origMember}) 일정 #${currentItemIdx + 1} 항목이 삭제되었습니다.`, "info");
         } else {
@@ -3006,6 +3069,7 @@ function doPost(e) {
         memberObj.changeMonth = currentMonth;
         memberObj.changeStartDay = effectiveDay;
         invalidateMemberCache();
+        markMemberStructureDirty();
 
         closeMemberRenameModal();
         refreshUI(true);
@@ -3083,7 +3147,7 @@ function doPost(e) {
                     };
                     existingItems.push(newItemObj);
                     setCellItems(targetMatrix, key, existingItems);
-                    userModifiedKeys.add(`${sName}_${key}`);
+                    markSheetDirty(sName, key);
                     appliedCount++;
                 }
             }
@@ -3120,7 +3184,7 @@ function doPost(e) {
                     const targetItems = getCellItems(scheduleMatrix[linkedKey]);
                     const filtered = targetItems.filter(it => !(it.isSupportLinked && (it.parentItemId === existingItem.id || it.parentKey === oldKey)));
                     setCellItems(scheduleMatrix, linkedKey, filtered);
-                    userModifiedKeys.add(`${currentSheetName}_${linkedKey}`);
+                    markSheetDirty(currentSheetName, linkedKey);
                 });
             }
 
@@ -3132,14 +3196,14 @@ function doPost(e) {
                         pEv.support = pEv.supports.join(', ');
                     }
                 });
-                userModifiedKeys.add(`${currentSheetName}_${existingItem.parentKey}`);
+                markSheetDirty(currentSheetName, existingItem.parentKey);
             }
         }
 
         if (existingItem && (String(origDay) !== String(targetDay) || origMember !== targetMember)) {
             oldItems.splice(currentItemIdx, 1);
             setCellItems(scheduleMatrix, oldKey, oldItems);
-            userModifiedKeys.add(`${currentSheetName}_${oldKey}`);
+            markSheetDirty(currentSheetName, oldKey);
         }
 
         const currentItemId = existingItem ? (existingItem.id || `ev_${Date.now()}`) : `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -3167,7 +3231,7 @@ function doPost(e) {
             targetItems.push(updatedItem);
         }
         setCellItems(scheduleMatrix, newParentKey, targetItems);
-        userModifiedKeys.add(`${currentSheetName}_${newParentKey}`);
+        markSheetDirty(currentSheetName, newParentKey);
 
         selectedSupports.forEach(supName => {
             const supKey = `${targetDay}_${supName}`;
@@ -3185,7 +3249,7 @@ function doPost(e) {
                 supports: []
             });
             setCellItems(scheduleMatrix, supKey, supItems);
-            userModifiedKeys.add(`${currentSheetName}_${supKey}`);
+            markSheetDirty(currentSheetName, supKey);
         });
 
         closeModal();
@@ -3701,11 +3765,21 @@ function doPost(e) {
                 monthlyDataStore[currentSheetName] = deepClone(scheduleMatrix);
             }
 
-            showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}]에 저장하는 중...`, "info");
-
-            const targetSheets = (sheetsList && sheetsList.length > 0)
+            // [초고속 최적화] 전체 12~24개 시트 대신 실제 수정된 시트(dirtySheets)만 선별 전송
+            const allVisibleSheets = (sheetsList && sheetsList.length > 0)
                 ? sheetsList.filter(s => !s.startsWith('_'))
                 : Array.from({ length: 12 }, (_, idx) => formatSheetName(currentYear, idx + 1));
+
+            let targetSheets = [];
+            if (isMemberStructureDirty) {
+                targetSheets = allVisibleSheets;
+            } else if (dirtySheets.size > 0) {
+                targetSheets = Array.from(dirtySheets).filter(s => !s.startsWith('_'));
+            } else {
+                targetSheets = [currentSheetName];
+            }
+
+            showToast(`구글 시트(${targetSheets.join(', ')})에 빠르게 저장하는 중...`, "info");
 
             const sheetsPayload = {};
             const stylesPayload = {};
@@ -3826,10 +3900,12 @@ function doPost(e) {
                 stylesPayload[sheetName] = { bg: bgGrid, fg: fgGrid };
             });
 
-            sheetsPayload['_META_MEMBERS_'] = [
-                ["KEY", "VALUE"],
-                ["TEAM_MEMBERS", JSON.stringify(teamMembers)]
-            ];
+            if (isMemberStructureDirty) {
+                sheetsPayload['_META_MEMBERS_'] = [
+                    ["KEY", "VALUE"],
+                    ["TEAM_MEMBERS", JSON.stringify(teamMembers)]
+                ];
+            }
 
             await fetch(googleScriptUrl, {
                 method: "POST",
@@ -3844,7 +3920,7 @@ function doPost(e) {
             lastLocalSaveTimestamp = Date.now();
             createBaseSnapshot();
             updateHeaderConnectedStatus(TARGET_SPREADSHEET_TITLE);
-            showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}]에 저장되었습니다!`, "success");
+            showToast(`구글 시트(${targetSheets.join(', ')})에 초고속 저장되었습니다!`, "success");
         } catch (err) {
             console.error("구글 시트 저장 오류:", err);
             showToast("구글 시트 저장 중 오류가 발생했습니다.", "error");
