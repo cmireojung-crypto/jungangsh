@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리 (v1.1.4)</title>
+    <title>작업환경부 측정팀 일정 관리 (v1.1.2)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -984,34 +984,6 @@ function doPost(e) {
             subBadge: "bg-fuchsia-200/90 text-fuchsia-900 border border-fuchsia-300",
             excelFg: "#FAE8FF",
             excelFont: "#701A75"
-        },
-        {
-            bg: "bg-teal-100 text-teal-950 border-teal-400 hover:bg-teal-200/80 ring-1 ring-teal-300 shadow-xs",
-            badge: "bg-teal-600 text-white",
-            subBadge: "bg-teal-200/90 text-teal-900 border border-teal-300",
-            excelFg: "#CCFBF1",
-            excelFont: "#134E4A"
-        },
-        {
-            bg: "bg-cyan-100 text-cyan-950 border-cyan-400 hover:bg-cyan-200/80 ring-1 ring-cyan-300 shadow-xs",
-            badge: "bg-cyan-600 text-white",
-            subBadge: "bg-cyan-200/90 text-cyan-900 border border-cyan-300",
-            excelFg: "#CFFAFE",
-            excelFont: "#164E63"
-        },
-        {
-            bg: "bg-lime-100 text-lime-950 border-lime-400 hover:bg-lime-200/80 ring-1 ring-lime-300 shadow-xs",
-            badge: "bg-lime-600 text-white",
-            subBadge: "bg-lime-200/90 text-lime-900 border border-lime-300",
-            excelFg: "#ECFCCB",
-            excelFont: "#365314"
-        },
-        {
-            bg: "bg-violet-100 text-violet-950 border-violet-400 hover:bg-violet-200/80 ring-1 ring-violet-300 shadow-xs",
-            badge: "bg-violet-600 text-white",
-            subBadge: "bg-violet-200/90 text-violet-900 border border-violet-300",
-            excelFg: "#EDE9FE",
-            excelFont: "#4C1D95"
         }
     ];
 
@@ -1208,10 +1180,10 @@ function doPost(e) {
         for (let d = 1; d <= daysInMonth; d++) {
             dayColorMaps[d] = {};
             dayEquipSums[d] = { noise: 0, highFlow: 0, lowFlow: 0 };
-            groupCounters[d] = (d - 1) % SUPPORT_COLOR_PALETTES.length; // 일자별 시작 색상 회전으로 매일 인디고 중복 방지
+            groupCounters[d] = 0;
         }
 
-        // 1) 지원 그룹 색상맵 1회 순회 생성 (주 일정 ID 및 parentKey 양방향 등록으로 색상 불일치 원천 차단)
+        // 1) 지원 그룹 색상맵 1회 순회 생성
         Object.keys(matrix).forEach(key => {
             const sepIdx = key.indexOf('_');
             if (sepIdx === -1) return;
@@ -1222,42 +1194,15 @@ function doPost(e) {
             items.forEach((ev, idx) => {
                 if (ev && !ev.isSupportLinked && Array.isArray(ev.supports) && ev.supports.length > 0) {
                     const itemUid = ev.id || `${key}__item_${idx}`;
-                    const fallbackKey = `${key}__item_${idx}`;
                     if (dayColorMaps[day][itemUid] === undefined) {
-                        const assignedPaletteIdx = groupCounters[day] % SUPPORT_COLOR_PALETTES.length;
-                        ev._resolvedPaletteIdx = assignedPaletteIdx;
-                        dayColorMaps[day][itemUid] = assignedPaletteIdx;
-                        dayColorMaps[day][fallbackKey] = assignedPaletteIdx;
-                        if (dayColorMaps[day][key] === undefined) {
-                            dayColorMaps[day][key] = assignedPaletteIdx;
-                        }
+                        dayColorMaps[day][itemUid] = groupCounters[day] % SUPPORT_COLOR_PALETTES.length;
                         groupCounters[day]++;
                     }
                 }
             });
         });
 
-        // 2) 지원자 연동 항목에도 부모 일정의 색상 인덱스를 100% 동일하게 바인딩
-        Object.keys(matrix).forEach(key => {
-            const sepIdx = key.indexOf('_');
-            if (sepIdx === -1) return;
-            const day = parseInt(key.slice(0, sepIdx), 10);
-            if (!dayColorMaps[day]) return;
-
-            const items = getCellItems(matrix[key]);
-            items.forEach(ev => {
-                if (ev && ev.isSupportLinked) {
-                    const pUid = ev.parentItemId || ev.parentKey || "";
-                    if (dayColorMaps[day][pUid] !== undefined) {
-                        ev._resolvedPaletteIdx = dayColorMaps[day][pUid];
-                    } else if (ev.parentKey && dayColorMaps[day][ev.parentKey] !== undefined) {
-                        ev._resolvedPaletteIdx = dayColorMaps[day][ev.parentKey];
-                    }
-                }
-            });
-        });
-
-        // 3) 팀 전체 활성 인원 기준 일자별 측정기 합계 1회 사전 집계 (내 일정 필터 시에도 당일 총 대수 정확 유지)
+        // 2) 팀 전체 활성 인원 기준 일자별 측정기 합계 1회 사전 집계 (내 일정 필터 시에도 당일 총 대수 정확 유지)
         for (let d = 1; d <= daysInMonth; d++) {
             allActiveMembers.forEach(m => {
                 if (!isMemberActiveOnDate(m, month, d, year)) return;
@@ -1439,14 +1384,8 @@ function doPost(e) {
                 items.forEach((ev, idx) => {
                     if (ev && !ev.isSupportLinked && Array.isArray(ev.supports) && ev.supports.length > 0) {
                         const itemUid = ev.id || `${key}__item_${idx}`;
-                        const fallbackKey = `${key}__item_${idx}`;
                         if (colorMap[itemUid] === undefined) {
-                            const assignedIdx = groupIdx % SUPPORT_COLOR_PALETTES.length;
-                            colorMap[itemUid] = assignedIdx;
-                            colorMap[fallbackKey] = assignedIdx;
-                            if (colorMap[key] === undefined) {
-                                colorMap[key] = assignedIdx;
-                            }
+                            colorMap[itemUid] = groupIdx % SUPPORT_COLOR_PALETTES.length;
                             groupIdx++;
                         }
                     }
@@ -1707,11 +1646,7 @@ function doPost(e) {
 
                         if (isLinkedSupport) {
                             const parentItemUid = eventData.parentItemId || eventData.parentKey || "";
-                            const pIdx = eventData._resolvedPaletteIdx !== undefined
-                                ? eventData._resolvedPaletteIdx
-                                : (dayColorMap[parentItemUid] !== undefined
-                                    ? dayColorMap[parentItemUid]
-                                    : (eventData.parentKey && dayColorMap[eventData.parentKey] !== undefined ? dayColorMap[eventData.parentKey] : 0));
+                            const pIdx = dayColorMap[parentItemUid] !== undefined ? dayColorMap[parentItemUid] : 0;
                             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                             const fromLabel = eventData.parentMember ? `<span class="text-[9.5px] opacity-80 mt-0.5 block">${escapeHtml(eventData.parentMember)} 지원</span>` : '';
 
@@ -1730,9 +1665,7 @@ function doPost(e) {
 
                             if (hasSupportMembers) {
                                 const itemUid = eventData.id || `${key}__item_${itemIdx}`;
-                                const pIdx = eventData._resolvedPaletteIdx !== undefined
-                                    ? eventData._resolvedPaletteIdx
-                                    : (dayColorMap[itemUid] !== undefined ? dayColorMap[itemUid] : 0);
+                                const pIdx = dayColorMap[itemUid] !== undefined ? dayColorMap[itemUid] : 0;
                                 const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                                 styleClass = palette.bg;
 
@@ -1910,19 +1843,13 @@ function doPost(e) {
 
                         if (isLinked) {
                             const pUid = ev.parentItemId || ev.parentKey || "";
-                            const pIdx = ev._resolvedPaletteIdx !== undefined
-                                ? ev._resolvedPaletteIdx
-                                : (dayColorMap[pUid] !== undefined
-                                    ? dayColorMap[pUid]
-                                    : (ev.parentKey && dayColorMap[ev.parentKey] !== undefined ? dayColorMap[ev.parentKey] : 0));
+                            const pIdx = dayColorMap[pUid] !== undefined ? dayColorMap[pUid] : 0;
                             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                             cardBg = palette.bg;
                             badgeColor = palette.badge;
                         } else if (hasSupports) {
                             const uid = ev.id || `${key}__item_${idx}`;
-                            const pIdx = ev._resolvedPaletteIdx !== undefined
-                                ? ev._resolvedPaletteIdx
-                                : (dayColorMap[uid] !== undefined ? dayColorMap[uid] : 0);
+                            const pIdx = dayColorMap[uid] !== undefined ? dayColorMap[uid] : 0;
                             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
                             cardBg = palette.bg;
                             badgeColor = palette.badge;
@@ -3121,51 +3048,27 @@ function doPost(e) {
         if (currentItemIdx >= 0 && currentItemIdx < items.length) {
             const ev = items[currentItemIdx];
 
-            // 1. 주 일정 삭제 시 모든 지원자 칸에서 해당 연동 [지원] 항목 완전 제거
             if (Array.isArray(ev.supports)) {
                 ev.supports.forEach(oldSupName => {
                     const linkedKey = `${origDay}_${oldSupName}`;
                     const targetItems = getCellItems(scheduleMatrix[linkedKey]);
                     const filteredTargetItems = targetItems.filter(it => {
-                        if (!it.isSupportLinked) return true;
-                        const matchById = ev.id && it.parentItemId === ev.id;
-                        const matchByParent = (it.parentKey === key || it.parentMember === origMember);
-                        return !(matchById || matchByParent);
+                        return !(it.isSupportLinked && (it.parentItemId === ev.id || it.parentKey === key));
                     });
                     setCellItems(scheduleMatrix, linkedKey, filteredTargetItems);
                     markSheetDirty(currentSheetName, linkedKey);
                 });
             }
 
-            // 2. 지원자 칸에서 [지원] 항목 삭제 시 주 담당자 일정의 supports 목록에서 즉시 제거 (양방향 동기화)
-            const candidateParentKeys = new Set();
-            if (ev.parentKey) candidateParentKeys.add(ev.parentKey);
-            if (ev.parentMember) candidateParentKeys.add(`${origDay}_${ev.parentMember}`);
-            Object.keys(scheduleMatrix).forEach(k => {
-                if (k.startsWith(`${origDay}_`)) candidateParentKeys.add(k);
-            });
-
-            if (ev.isSupportLinked) {
-                candidateParentKeys.forEach(pKey => {
-                    if (!scheduleMatrix[pKey]) return;
-                    const parentItems = getCellItems(scheduleMatrix[pKey]);
-                    let changed = false;
-                    parentItems.forEach(pEv => {
-                        const matchById = ev.parentItemId && pEv.id === ev.parentItemId;
-                        const matchByMember = Array.isArray(pEv.supports) && pEv.supports.includes(origMember);
-                        if (matchById || matchByMember) {
-                            if (Array.isArray(pEv.supports) && pEv.supports.includes(origMember)) {
-                                pEv.supports = pEv.supports.filter(n => n !== origMember);
-                                pEv.support = pEv.supports.join(', ');
-                                changed = true;
-                            }
-                        }
-                    });
-                    if (changed) {
-                        setCellItems(scheduleMatrix, pKey, parentItems);
-                        markSheetDirty(currentSheetName, pKey);
+            if (ev.isSupportLinked && ev.parentKey && scheduleMatrix[ev.parentKey]) {
+                const parentItems = getCellItems(scheduleMatrix[ev.parentKey]);
+                parentItems.forEach(pEv => {
+                    if (Array.isArray(pEv.supports)) {
+                        pEv.supports = pEv.supports.filter(n => n !== origMember);
+                        pEv.support = pEv.supports.join(', ');
                     }
                 });
+                markSheetDirty(currentSheetName, ev.parentKey);
             }
 
             items.splice(currentItemIdx, 1);
@@ -3342,41 +3245,21 @@ function doPost(e) {
                 existingItem.supports.forEach(oldSupName => {
                     const linkedKey = `${origDay}_${oldSupName}`;
                     const targetItems = getCellItems(scheduleMatrix[linkedKey]);
-                    const filtered = targetItems.filter(it => {
-                        if (!it.isSupportLinked) return true;
-                        const matchById = existingItem.id && it.parentItemId === existingItem.id;
-                        const matchByParent = (it.parentKey === oldKey || it.parentMember === origMember);
-                        return !(matchById || matchByParent);
-                    });
+                    const filtered = targetItems.filter(it => !(it.isSupportLinked && (it.parentItemId === existingItem.id || it.parentKey === oldKey)));
                     setCellItems(scheduleMatrix, linkedKey, filtered);
                     markSheetDirty(currentSheetName, linkedKey);
                 });
             }
 
-            if (existingItem.isSupportLinked) {
-                const candidateParentKeys = new Set();
-                if (existingItem.parentKey) candidateParentKeys.add(existingItem.parentKey);
-                if (existingItem.parentMember) candidateParentKeys.add(`${origDay}_${existingItem.parentMember}`);
-                Object.keys(scheduleMatrix).forEach(k => {
-                    if (k.startsWith(`${origDay}_`)) candidateParentKeys.add(k);
-                });
-
-                candidateParentKeys.forEach(pKey => {
-                    if (!scheduleMatrix[pKey]) return;
-                    const parentItems = getCellItems(scheduleMatrix[pKey]);
-                    let changed = false;
-                    parentItems.forEach(pEv => {
-                        if (Array.isArray(pEv.supports) && pEv.supports.includes(origMember)) {
-                            pEv.supports = pEv.supports.filter(n => n !== origMember);
-                            pEv.support = pEv.supports.join(', ');
-                            changed = true;
-                        }
-                    });
-                    if (changed) {
-                        setCellItems(scheduleMatrix, pKey, parentItems);
-                        markSheetDirty(currentSheetName, pKey);
+            if (existingItem.isSupportLinked && existingItem.parentKey && scheduleMatrix[existingItem.parentKey]) {
+                const parentItems = getCellItems(scheduleMatrix[existingItem.parentKey]);
+                parentItems.forEach(pEv => {
+                    if (Array.isArray(pEv.supports)) {
+                        pEv.supports = pEv.supports.filter(n => n !== origMember);
+                        pEv.support = pEv.supports.join(', ');
                     }
                 });
+                markSheetDirty(currentSheetName, existingItem.parentKey);
             }
         }
 
@@ -3943,11 +3826,8 @@ function doPost(e) {
                             if (!k.startsWith(dayPrefix)) return;
                             const parentMemberName = k.slice(dayPrefix.length);
                             const pItems = getCellItems(targetMatrix[k]);
-                            pItems.forEach((pEv, pIdx) => {
+                            pItems.forEach(pEv => {
                                 if (!pEv.isSupportLinked && Array.isArray(pEv.supports) && pEv.supports.length > 0) {
-                                    if (!pEv.id) {
-                                        pEv.id = `ev_relink_${dayNum}_${parentMemberName}_${pIdx}`;
-                                    }
                                     pEv.supports.forEach(supName => {
                                         const supCellKey = `${dayNum}_${supName}`;
                                         const supCellItems = getCellItems(targetMatrix[supCellKey]);
@@ -4223,9 +4103,7 @@ function doPost(e) {
 
         if (hasSupports || isLinkedSupport) {
             const parentKey = isLinkedSupport ? (ev.parentItemId || ev.parentKey || "") : cellKey;
-            const pIdx = dayColorMap[parentKey] !== undefined
-                ? dayColorMap[parentKey]
-                : (isLinkedSupport && ev.parentKey && dayColorMap[ev.parentKey] !== undefined ? dayColorMap[ev.parentKey] : 0);
+            const pIdx = dayColorMap[parentKey] !== undefined ? dayColorMap[parentKey] : 0;
             const palette = SUPPORT_COLOR_PALETTES[pIdx] || SUPPORT_COLOR_PALETTES[0];
             bg = palette.excelFg;
             fg = palette.excelFont;
