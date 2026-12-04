@@ -1205,6 +1205,12 @@ function doPost(e) {
         const dayEquipSums = {};
         const groupCounters = {};
 
+        for (let d = 1; d <= daysInMonth; d++) {
+            dayColorMaps[d] = {};
+            dayEquipSums[d] = { noise: 0, highFlow: 0, lowFlow: 0 };
+            groupCounters[d] = 0;
+        }
+
         // 1) 지원 그룹 색상맵 1회 순회 생성 (주 일정 ID 및 parentKey 양방향 등록으로 색상 불일치 원천 차단)
         Object.keys(matrix).forEach(key => {
             const sepIdx = key.indexOf('_');
