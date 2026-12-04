@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리</title>
+    <title>작업환경부 측정팀 일정 관리 (v1.1.2)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -1773,7 +1773,7 @@ function doPost(e) {
                 </td>
             `;
 
-            rowsHtml += `<tr class="${rowBg}">${cellsHtml}</tr>`;
+            rowsHtml += `<tr ${isToday ? 'data-today-row="true"' : ''} class="${rowBg}">${cellsHtml}</tr>`;
         }
 
         tbody.innerHTML = rowsHtml;
@@ -1924,7 +1924,7 @@ function doPost(e) {
                 : '';
 
             cardsHtml += `
-                <div class="bg-white rounded-2xl border ${headerBorder} shadow-2xs overflow-hidden">
+                <div ${isToday ? 'data-today-card="true"' : ''} class="bg-white rounded-2xl border ${headerBorder} shadow-2xs overflow-hidden">
                     <div class="px-3.5 py-2.5 ${headerBg} flex items-center justify-between">
                         <div class="flex items-center space-x-2">
                             <span class="font-extrabold text-sm">${currentMonth}월 ${day}일 (${dayNames[dayOfWeek]})</span>
@@ -1948,6 +1948,68 @@ function doPost(e) {
         }
 
         container.innerHTML = cardsHtml;
+    }
+
+    // [v1.1.2] 연결 완료 및 시트 전환 시 오늘 날짜 위치로 자동 포커스 스크롤 (웹 전체표 & 모바일 카드뷰 모두 지원)
+    function scrollToTodayFocus() {
+        const realToday = new Date();
+        const targetYear = realToday.getFullYear() || currentYear;
+        const targetMonth = realToday.getMonth() + 1;
+
+        if (currentYear !== targetYear || currentMonth !== targetMonth) return;
+
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                if (currentViewMode === "card") {
+                    const cardContainer = document.getElementById('mobileCardViewContainer');
+                    const todayCard = cardContainer?.querySelector('[data-today-card="true"]');
+                    if (cardContainer && todayCard) {
+                        const offsetTop = todayCard.offsetTop - cardContainer.offsetTop - 8;
+                        cardContainer.scrollTo({ top: Math.max(0, offsetTop), behavior: 'smooth' });
+                    }
+                } else {
+                    const tableContainer = document.getElementById('tableViewContainer');
+                    const todayRow = tableContainer?.querySelector('tr[data-today-row="true"]');
+                    const thead = tableContainer?.querySelector('thead');
+                    if (tableContainer && todayRow) {
+                        const stickyHeaderHeight = thead ? thead.offsetHeight : 80;
+                        const targetTop = todayRow.offsetTop - stickyHeaderHeight - 4;
+                        tableContainer.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+                    }
+                }
+            }, 80);
+        });
+    }
+
+    // [v1.1.2] 빠른 연결을 위한 로컬 캐시 저장/복원 헬퍼
+    const LOCAL_SHEET_CACHE_KEY = "work_env_sheet_cache_v1";
+
+    function saveSheetCacheToLocal(titleStr) {
+        try {
+            const cachePayload = {
+                timestamp: Date.now(),
+                title: titleStr || TARGET_SPREADSHEET_TITLE,
+                url: connectedSheetUrl || "",
+                teamMembers: teamMembers,
+                sheetsList: sheetsList,
+                monthlyDataStore: monthlyDataStore
+            };
+            localStorage.setItem(LOCAL_SHEET_CACHE_KEY, JSON.stringify(cachePayload));
+        } catch (e) {
+            console.warn("로컬 캐시 저장 생략(용량 초과 등):", e);
+        }
+    }
+
+    function tryRestoreSheetCacheFromLocal() {
+        try {
+            const raw = localStorage.getItem(LOCAL_SHEET_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.monthlyDataStore) return null;
+            return parsed;
+        } catch (e) {
+            return null;
+        }
     }
 
     function openTeamManageModal(teamName) {
@@ -2674,6 +2736,7 @@ function doPost(e) {
         renderYearSelector();
         renderSheetTabs();
         refreshUI(true);
+        scrollToTodayFocus();
         showToast(`${currentSheetName} 시트로 전환되었습니다.`);
     }
 
@@ -3472,8 +3535,50 @@ function doPost(e) {
             return;
         }
 
-        try {
+        const today = new Date();
+        const todayYear = today.getFullYear() || currentYear;
+        const todayMonth = today.getMonth() + 1;
+        const todaySheet = formatSheetName(todayYear, todayMonth);
+
+        // [v1.1.2 초고속 연결 1단계] 직전 로컬 캐시가 있으면 0.1초 만에 즉시 화면 오픈 + 오늘 날짜 포커스 후 백그라운드 동기화
+        const cached = tryRestoreSheetCacheFromLocal();
+        let usedFastCache = false;
+
+        if (cached && cached.monthlyDataStore) {
+            if (Array.isArray(cached.teamMembers) && cached.teamMembers.length > 0) {
+                teamMembers = cached.teamMembers;
+                invalidateMemberCache();
+            }
+            if (Array.isArray(cached.sheetsList) && cached.sheetsList.length > 0) {
+                sheetsList = cached.sheetsList;
+            }
+            ensureYearSheetsExist(todayYear);
+            monthlyDataStore = cached.monthlyDataStore;
+            connectedSheetUrl = cached.url || connectedSheetUrl;
+
+            currentYear = todayYear;
+            currentMonth = todayMonth;
+            currentSheetName = sheetsList.includes(todaySheet) ? todaySheet : (sheetsList[0] || todaySheet);
+            scheduleMatrix = monthlyDataStore[currentSheetName] || {};
+
+            isSheetConnected = true;
+            usedFastCache = true;
+            if (errAlert) errAlert.classList.add('hidden');
+
+            createBaseSnapshot();
+            updateHeaderConnectedStatus(cached.title || TARGET_SPREADSHEET_TITLE);
+            updateScriptUrlUI();
+            renderYearSelector();
+            renderSheetTabs();
+            refreshUI(true);
+            closeStartupFileModal();
+            scrollToTodayFocus();
+            showToast(`저장된 일정표를 즉시 열었습니다. 최신 구글 시트와 동기화 중...`, "info");
+        } else {
             showToast(`구글 시트 [${TARGET_SPREADSHEET_TITLE}] 데이터를 불러오는 중...`, "info");
+        }
+
+        try {
             const sep = googleScriptUrl.includes('?') ? '&' : '?';
             const nocacheUrl = `${googleScriptUrl}${sep}nocache=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
             const res = await fetch(nocacheUrl, { method: "GET", cache: "no-store" });
@@ -3517,22 +3622,20 @@ function doPost(e) {
                 });
             }
 
-            const loadedData = parseGoogleSheetRowsData(sheetRowsMap, existingVisibleSheets.length > 0 ? existingVisibleSheets : sheetsList, teamMembers);
-            sheetsList.forEach(s => {
-                monthlyDataStore[s] = loadedData[s] || {};
-            });
+            // [v1.1.2 초고속 연결 2단계] 오늘이 속한 당월 시트만 먼저 즉시 파싱해 화면 렌더링 (나머지 월은 백그라운드 파싱)
+            const allTargetSheets = existingVisibleSheets.length > 0 ? existingVisibleSheets : sheetsList;
+            const prioritySheet = allTargetSheets.includes(todaySheet) ? todaySheet : (allTargetSheets[0] || todaySheet);
+            const remainingSheets = allTargetSheets.filter(s => s !== prioritySheet);
 
-            const today = new Date();
-            const todayYear = today.getFullYear() || currentYear;
-            const todayMonth = today.getMonth() + 1;
-            const todaySheet = formatSheetName(todayYear, todayMonth);
+            const priorityLoaded = parseGoogleSheetRowsData(sheetRowsMap, [prioritySheet], teamMembers);
+            monthlyDataStore[prioritySheet] = priorityLoaded[prioritySheet] || {};
 
             if (sheetsList.includes(todaySheet)) {
                 currentSheetName = todaySheet;
                 currentYear = todayYear;
                 currentMonth = todayMonth;
             } else {
-                currentSheetName = sheetsList[0] || formatSheetName(currentYear, 1);
+                currentSheetName = prioritySheet;
                 const parsedYM = parseSheetYearMonth(currentSheetName);
                 if (parsedYM) {
                     currentYear = parsedYM.year;
@@ -3551,10 +3654,31 @@ function doPost(e) {
             renderSheetTabs();
             refreshUI(true);
             closeStartupFileModal();
+            scrollToTodayFocus();
 
-            showToast(`구글 시트 [${json.title || TARGET_SPREADSHEET_TITLE}] 불러오기 완료!`, "success");
+            // 나머지 월별 시트는 UI 렌더링 직후 백그라운드에서 지연 파싱하여 초기 블로킹 0ms 달성
+            setTimeout(() => {
+                if (remainingSheets.length > 0) {
+                    const restLoaded = parseGoogleSheetRowsData(sheetRowsMap, remainingSheets, teamMembers);
+                    remainingSheets.forEach(s => {
+                        monthlyDataStore[s] = restLoaded[s] || {};
+                    });
+                    sheetsList.forEach(s => {
+                        if (!monthlyDataStore[s]) monthlyDataStore[s] = {};
+                    });
+                    createBaseSnapshot();
+                }
+                saveSheetCacheToLocal(json.title || TARGET_SPREADSHEET_TITLE);
+            }, 30);
+
+            showToast(`구글 시트 [${json.title || TARGET_SPREADSHEET_TITLE}] 최신 동기화 완료!`, "success");
         } catch (err) {
             console.error("구글 시트 불러오기 오류:", err);
+            if (usedFastCache) {
+                showToast("오프라인 캐시 화면으로 열렸습니다. 네트워크 연결 후 [불러오기]를 눌러주세요.", "error");
+                return;
+            }
+
             isSheetConnected = false;
 
             if (isAutoStartup) {
@@ -3919,6 +4043,7 @@ function doPost(e) {
 
             lastLocalSaveTimestamp = Date.now();
             createBaseSnapshot();
+            saveSheetCacheToLocal(TARGET_SPREADSHEET_TITLE);
             updateHeaderConnectedStatus(TARGET_SPREADSHEET_TITLE);
             showToast(`구글 시트(${targetSheets.join(', ')})에 초고속 저장되었습니다!`, "success");
         } catch (err) {
