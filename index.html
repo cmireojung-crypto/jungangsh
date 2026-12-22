@@ -1194,38 +1194,67 @@ function doPost(e) {
         return set;
     }
 
-    // 점수: 앞부분 일치 > 포함 > 비슷한 글자(2글자 묶음 겹침)
-    function scoreCompanyKey(q, key) {
-        if (!q || !key) return 0;
+    // [v2.0.2] 업종을 나타내는 흔한 단어: 비슷한 글자 비교에서는 빼고 본다 ("산업"만 같아도 뜨는 문제 방지)
+    const GENERIC_COMPANY_WORDS = ["산업개발", "산업", "공업", "건설", "종합건설", "엔지니어링", "전자", "화학", "기업", "테크", "텍",
+        "물류", "로지스", "식품", "푸드", "제약", "정밀", "기계", "금속", "철강", "에너지", "개발", "코리아", "인터내셔널",
+        "글로벌", "시스템즈", "시스템", "솔루션", "산기", "상사", "실업", "기공", "공사", "전기", "통신", "플랜트", "본사", "공장", "지점"];
+    const GENERIC_RE = new RegExp(GENERIC_COMPANY_WORDS.slice().sort((x, y) => y.length - x.length).join("|"), "g");
+    function coreCompanyKey(key) {
+        const core = key.replace(GENERIC_RE, "");
+        return core.length >= 2 ? core : key;
+    }
+
+    function syllableBigrams(str) {
+        const set = new Set();
+        for (let i = 0; i < str.length - 1; i++) set.add(str.slice(i, i + 2));
+        return set;
+    }
+
+    // 1단계: 앞부분 일치 > 포함 (글자 그대로 들어 있는 사업장)
+    function directCompanyScore(q, key) {
         if (key === q) return 1000;
         if (key.startsWith(q)) return 900 - Math.min(key.length - q.length, 100);
         const pos = key.indexOf(q);
         if (pos >= 0) return 700 - pos - Math.min(key.length - q.length, 100) / 2;
-        if (q.length < 2) return 0;
-        const qb = syllableBigrams(q), kb = syllableBigrams(key);
-        if (qb.size === 0 || kb.size === 0) return 0;
+        return 0;
+    }
+
+    // 2단계(1단계 결과가 없을 때만): 오타 대비. 업종 단어를 뺀 이름끼리 2글자 묶음이 절반 이상 겹쳐야 함
+    function bigramDice(a, b) {
+        const ab = syllableBigrams(a), bb = syllableBigrams(b);
+        if (ab.size === 0 || bb.size === 0) return 0;
         let common = 0;
-        qb.forEach(g => { if (kb.has(g)) common++; });
-        const dice = (2 * common) / (qb.size + kb.size);
-        const qChars = new Set(q);
-        let charHit = 0;
-        qChars.forEach(ch => { if (key.includes(ch)) charHit++; });
-        const charRatio = charHit / qChars.size;
-        const score = dice * 400 + charRatio * 200;
-        return (dice >= 0.25 || charRatio >= 0.75) ? score : 0;
+        ab.forEach(g => { if (bb.has(g)) common++; });
+        return (2 * common) / (ab.size + bb.size);
+    }
+
+    function fuzzyCompanyScore(q, key) {
+        // 전체 이름끼리 많이 겹치거나(0.6 이상), 업종 단어를 뺀 이름끼리 겹쳐야 함
+        const full = bigramDice(q, key);
+        const qc = coreCompanyKey(q), kc = coreCompanyKey(key);
+        const core = (qc.length >= 2 && kc.length >= 2) ? bigramDice(qc, kc) : 0;
+        const sameHead = qc[0] === kc[0];
+        if (full >= 0.6 || core >= 0.5 || (sameHead && core >= 0.34)) {
+            return Math.max(full, core) * 500 + (sameHead ? 50 : 0);
+        }
+        return 0;
     }
 
     function searchCompanies(query, limit = 8) {
         const q = normalizeCompanyText(query);
         if (q.length < 2 || companyList.length === 0) return [];
-        const scored = [];
-        companyList.forEach(c => {
-            let best = 0;
-            c.keys.forEach(k => { best = Math.max(best, scoreCompanyKey(q, k)); });
-            if (best > 0) scored.push({ c, best });
-        });
-        scored.sort((a, b) => b.best - a.best || a.c.name.length - b.c.name.length);
-        return scored.slice(0, limit).map(x => x.c);
+        const rank = (scoreFn) => {
+            const scored = [];
+            companyList.forEach(c => {
+                let best = 0;
+                c.keys.forEach(k => { best = Math.max(best, scoreFn(q, k)); });
+                if (best > 0) scored.push({ c, best });
+            });
+            scored.sort((a, b) => b.best - a.best || a.c.name.length - b.c.name.length);
+            return scored.slice(0, limit).map(x => x.c);
+        };
+        const direct = rank(directCompanyScore);
+        return direct.length > 0 ? direct : rank(fuzzyCompanyScore);
     }
 
     let companySuggestItems = [];
