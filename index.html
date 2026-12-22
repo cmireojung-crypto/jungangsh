@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="측정팀 일정">
-    <title>작업환경부 측정팀 일정 관리 (v2.0.1)</title>
+    <title>작업환경부 측정팀 일정 관리 (v2.0.2)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -61,6 +61,10 @@
             left: 0;
             z-index: 20;
         }
+
+        /* [v2.0.2] 사업장명 자동완성 목록 */
+        #companySuggestBox { position: absolute; left: 0; right: 0; top: 100%; z-index: 60; margin-top: 2px; }
+        #companySuggestBox .cs-item.active, #companySuggestBox .cs-item:hover { background: #eff6ff; }
 
         /* [v2.0.1] PC 전체표 한 화면 맞춤: 담당자 열 최소폭을 없애 가로 스크롤 없이 표시 */
         #tableViewContainer.fit-width table { width: 100%; table-layout: fixed; }
@@ -174,7 +178,7 @@
                 <i class="fa-solid fa-table-cells text-base sm:text-lg"></i>
             </div>
             <div class="min-w-0">
-                <h1 class="font-bold text-sm sm:text-base leading-tight truncate">작업환경부 측정팀 일정 관리 <span class="ml-1 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">v2.0.1</span></h1>
+                <h1 class="font-bold text-sm sm:text-base leading-tight truncate">작업환경부 측정팀 일정 관리 <span class="ml-1 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">v2.0.2</span></h1>
                 <p id="loadedFileName" class="text-[10.5px] sm:text-[11px] text-slate-400 truncate">구글 시트 [작업환경측정 일정표] 연동 대기</p>
             </div>
         </div>
@@ -781,7 +785,11 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">일정 내용 (사업장명, 장소, 시간 등) <span id="contentRequiredIndicator" class="text-rose-500">*</span></label>
-                <textarea id="modalContent" rows="2" placeholder="예: 쌍용건설 주가 측정 (09:00~)" class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                <div class="relative">
+                    <textarea id="modalContent" rows="2" autocomplete="off" placeholder="예: 쌍용건설 주가 측정 (09:00~)" class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                    <div id="companySuggestBox" class="hidden bg-white border border-blue-300 rounded-lg shadow-lg max-h-56 overflow-y-auto custom-scrollbar text-xs"></div>
+                </div>
+                <p id="companySuggestHint" class="hidden text-[10.5px] text-slate-500 mt-0.5"></p>
             </div>
 
             <!-- 측정기 수량 입력 섹션 -->
@@ -898,14 +906,15 @@
 
     // 복사할 Google Apps Script 코드 (구글 시트 [작업환경측정 일정표] 전용 서버)
     const APPS_SCRIPT_TEMPLATE = `/**
- * 작업환경측정 일정표 - 구글 시트 연동 서버 (Apps Script 웹 앱)  v1.2.0
+ * 작업환경측정 일정표 - 구글 시트 연동 서버 (Apps Script 웹 앱)  v1.3.0
  * 사용법: 구글 시트 [확장 프로그램] > [Apps Script]에 전체 붙여넣기 > [배포] > [새 배포] > 웹 앱
  *        (액세스 권한: 모든 사용자)  / 수정 후에는 [배포 관리] > 연필 > 새 버전 > 배포 (URL 유지)
  */
 var SERVICE_ID = 'schedule';
-var SCRIPT_VERSION = '1.2.0';
+var SCRIPT_VERSION = '1.3.0';
 var META_SHEET = '_META_MEMBERS_';
 var MONTH_SHEET_RE = /^\\d{4}-\\d{2}월$/;
+var COMPANY_SHEET = '측정사업장'; // [v1.3.0] 사업장 자동완성용 목록 (앱은 읽기만 함)
 
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -945,6 +954,15 @@ function doGet(e) {
       result.sheets[name] = (lastRow > 0 && lastCol > 0)
         ? sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues()
         : [];
+    }
+    // [v1.3.0] 측정사업장 목록: 전체 조회이거나 ?companies=1 일 때만 함께 보낸다 (최대 10열)
+    if (!result.partial || String(p.companies || '') === '1') {
+      var cs = ss.getSheetByName(COMPANY_SHEET);
+      if (cs) {
+        var cRow = cs.getLastRow();
+        var cCol = Math.min(cs.getLastColumn(), 10);
+        result.companies = (cRow > 0 && cCol > 0) ? cs.getRange(1, 1, cRow, cCol).getDisplayValues() : [];
+      }
     }
     return jsonOut_(result);
   } catch (err) {
@@ -1113,6 +1131,208 @@ function doPost(e) {
     try {
         selectedMyMemberFilter = localStorage.getItem("work_env_my_member_filter") || "ALL";
     } catch (e) {}
+
+    // =========================================================================
+    // [v2.0.2] 측정사업장 자동완성 (구글 시트 "측정사업장" 시트: No | 사업장명 | 관할지청 | (약칭))
+    // =========================================================================
+    const COMPANY_CACHE_KEY = "work_env_company_list_v1";
+    let companyList = []; // [{name, office, aliases:[], keys:[정규화된 이름·약칭]}]
+
+    function normalizeCompanyText(str) {
+        return String(str || "")
+            .replace(/\(\s*(주|유|사|재|합|복)\s*\)|㈜|㈔|㈐/g, "")
+            .replace(/주식회사|유한회사|유한책임회사|합자회사|합명회사|사단법인|재단법인|농업회사법인|영농조합법인/g, "")
+            .replace(/[\s.,·\-_()\[\]{}'"&/]+/g, "")
+            .toLowerCase();
+    }
+
+    function setCompanyListFromRows(rows) {
+        if (!Array.isArray(rows) || rows.length === 0) { companyList = []; return; }
+        let headerIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c || "").replace(/\s+/g, "") === "사업장명"));
+        const header = headerIdx >= 0 ? rows[headerIdx].map(c => String(c || "").replace(/\s+/g, "")) : [];
+        const col = (names, fallback) => {
+            const i = header.findIndex(h => names.includes(h));
+            return i >= 0 ? i : fallback;
+        };
+        const nameCol = col(["사업장명"], 1);
+        const officeCol = col(["관할지청", "관할청", "관할청명", "관할지청명", "관할"], 2);
+        const aliasCol = col(["약칭", "별칭", "약칭별칭", "약칭·별칭"], -1);
+        const useCol = col(["사용", "사용여부"], -1);
+        const seen = new Set();
+        const list = [];
+        rows.slice(headerIdx + 1).forEach(r => {
+            if (!Array.isArray(r)) return;
+            const name = String(r[nameCol] || "").trim();
+            if (!name) return;
+            if (useCol >= 0 && /^(n|no|x|미사용|해지)$/i.test(String(r[useCol] || "").trim())) return;
+            const office = String(r[officeCol] || "").trim();
+            const dupKey = name + "|" + office;
+            if (seen.has(dupKey)) return;
+            seen.add(dupKey);
+            const aliases = aliasCol >= 0 ? String(r[aliasCol] || "").split(/[,/;]/).map(x => x.trim()).filter(Boolean) : [];
+            const keys = [name, ...aliases].map(normalizeCompanyText).filter(Boolean);
+            list.push({ name, office, aliases, keys });
+        });
+        companyList = list;
+        try { localStorage.setItem(COMPANY_CACHE_KEY, JSON.stringify(list.map(c => [c.name, c.office, c.aliases]))); } catch (e) {}
+    }
+
+    (function restoreCompanyListFromCache() {
+        try {
+            const raw = localStorage.getItem(COMPANY_CACHE_KEY);
+            if (!raw) return;
+            companyList = JSON.parse(raw).map(([name, office, aliases]) => ({
+                name, office, aliases: aliases || [],
+                keys: [name, ...(aliases || [])].map(normalizeCompanyText).filter(Boolean)
+            }));
+        } catch (e) { companyList = []; }
+    })();
+
+    function syllableBigrams(str) {
+        const set = new Set();
+        for (let i = 0; i < str.length - 1; i++) set.add(str.slice(i, i + 2));
+        return set;
+    }
+
+    // 점수: 앞부분 일치 > 포함 > 비슷한 글자(2글자 묶음 겹침)
+    function scoreCompanyKey(q, key) {
+        if (!q || !key) return 0;
+        if (key === q) return 1000;
+        if (key.startsWith(q)) return 900 - Math.min(key.length - q.length, 100);
+        const pos = key.indexOf(q);
+        if (pos >= 0) return 700 - pos - Math.min(key.length - q.length, 100) / 2;
+        if (q.length < 2) return 0;
+        const qb = syllableBigrams(q), kb = syllableBigrams(key);
+        if (qb.size === 0 || kb.size === 0) return 0;
+        let common = 0;
+        qb.forEach(g => { if (kb.has(g)) common++; });
+        const dice = (2 * common) / (qb.size + kb.size);
+        const qChars = new Set(q);
+        let charHit = 0;
+        qChars.forEach(ch => { if (key.includes(ch)) charHit++; });
+        const charRatio = charHit / qChars.size;
+        const score = dice * 400 + charRatio * 200;
+        return (dice >= 0.25 || charRatio >= 0.75) ? score : 0;
+    }
+
+    function searchCompanies(query, limit = 8) {
+        const q = normalizeCompanyText(query);
+        if (q.length < 2 || companyList.length === 0) return [];
+        const scored = [];
+        companyList.forEach(c => {
+            let best = 0;
+            c.keys.forEach(k => { best = Math.max(best, scoreCompanyKey(q, k)); });
+            if (best > 0) scored.push({ c, best });
+        });
+        scored.sort((a, b) => b.best - a.best || a.c.name.length - b.c.name.length);
+        return scored.slice(0, limit).map(x => x.c);
+    }
+
+    let companySuggestItems = [];
+    let companySuggestActive = -1;
+
+    // 커서가 있는 줄을 검색어로 사용 (여러 줄 입력 대비)
+    function getCurrentLineInfo(textarea) {
+        const v = textarea.value;
+        const caret = textarea.selectionStart ?? v.length;
+        const start = v.lastIndexOf("\n", caret - 1) + 1;
+        let end = v.indexOf("\n", caret);
+        if (end === -1) end = v.length;
+        return { start, end, line: v.slice(start, end) };
+    }
+
+    function hideCompanySuggest() {
+        const box = document.getElementById('companySuggestBox');
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+        companySuggestItems = [];
+        companySuggestActive = -1;
+    }
+
+    function renderCompanySuggest() {
+        const box = document.getElementById('companySuggestBox');
+        if (!box) return;
+        if (companySuggestItems.length === 0) { hideCompanySuggest(); return; }
+        box.innerHTML = companySuggestItems.map((c, i) => `
+            <div class="cs-item px-2.5 py-1.5 cursor-pointer flex items-center justify-between gap-2 border-b border-slate-100 last:border-b-0 ${i === companySuggestActive ? 'active' : ''}" data-cs-index="${i}">
+                <span class="font-semibold text-slate-800 truncate">${escapeHtml(c.name)}</span>
+                ${c.office ? `<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(c.office)}</span>` : ''}
+            </div>
+        `).join('');
+        box.classList.remove('hidden');
+    }
+
+    function updateCompanySuggest() {
+        const ta = document.getElementById('modalContent');
+        if (!ta) return;
+        const { line } = getCurrentLineInfo(ta);
+        companySuggestItems = searchCompanies(line);
+        companySuggestActive = companySuggestItems.length > 0 ? 0 : -1;
+        renderCompanySuggest();
+    }
+
+    function applyCompanySuggest(index) {
+        const ta = document.getElementById('modalContent');
+        const c = companySuggestItems[index];
+        if (!ta || !c) return;
+        const { start, end } = getCurrentLineInfo(ta);
+        ta.value = ta.value.slice(0, start) + c.name + ta.value.slice(end);
+        const caret = start + c.name.length;
+        hideCompanySuggest();
+        ta.focus();
+        try { ta.setSelectionRange(caret, caret); } catch (e) {}
+    }
+
+    function updateCompanySuggestHint() {
+        const hint = document.getElementById('companySuggestHint');
+        if (!hint) return;
+        if (companyList.length > 0) {
+            hint.innerText = `사업장명을 2글자 이상 입력하면 비슷한 사업장이 표시됩니다 (측정사업장 ${companyList.length}곳)`;
+            hint.classList.remove('hidden');
+        } else {
+            hint.classList.add('hidden');
+        }
+    }
+
+    function initCompanySuggest() {
+        const ta = document.getElementById('modalContent');
+        const box = document.getElementById('companySuggestBox');
+        if (!ta || !box) return;
+        let timer = null;
+        ta.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(updateCompanySuggest, 80);
+        });
+        ta.addEventListener('keydown', (e) => {
+            if (box.classList.contains('hidden') || companySuggestItems.length === 0) return;
+            if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중에는 무시
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                companySuggestActive = (companySuggestActive + 1) % companySuggestItems.length;
+                renderCompanySuggest();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                companySuggestActive = (companySuggestActive - 1 + companySuggestItems.length) % companySuggestItems.length;
+                renderCompanySuggest();
+            } else if (e.key === 'Enter' || e.key === 'Tab') {
+                if (companySuggestActive >= 0) {
+                    e.preventDefault();
+                    applyCompanySuggest(companySuggestActive);
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                hideCompanySuggest();
+            }
+        });
+        // 목록을 누르는 순간 입력칸이 포커스를 잃어 목록이 닫히지 않도록 mousedown에서 처리
+        box.addEventListener('mousedown', (e) => {
+            const item = e.target.closest('[data-cs-index]');
+            if (!item) return;
+            e.preventDefault();
+            applyCompanySuggest(parseInt(item.dataset.csIndex, 10));
+        });
+        ta.addEventListener('blur', () => setTimeout(hideCompanySuggest, 150));
+    }
 
     function formatSheetName(year, month) {
         return `${year}-${String(month).padStart(2, '0')}월`;
@@ -2647,6 +2867,7 @@ function doPost(e) {
     }
 
     function initEventListeners() {
+        initCompanySuggest();
         document.getElementById('btnLoadGoogleSheet')?.addEventListener('click', () => connectAndLoadGoogleSheet(false));
         document.getElementById('btnSaveGoogleSheet')?.addEventListener('click', saveToGoogleSheet);
         document.getElementById('btnGoogleSettings')?.addEventListener('click', openStartupFileModal);
@@ -3118,6 +3339,8 @@ function doPost(e) {
     }
 
     function setupModalForItemIndex(itemIdx) {
+        hideCompanySuggest();
+        updateCompanySuggestHint();
         document.getElementById('currentEditItemIndex').value = itemIdx;
         renderCellItemTabs(itemIdx);
 
@@ -3165,6 +3388,7 @@ function doPost(e) {
     }
 
     function closeModal() {
+        hideCompanySuggest();
         const modal = document.getElementById('cellModal');
         if (modal) modal.classList.add('hidden');
     }
@@ -3836,6 +4060,9 @@ function doPost(e) {
             const titleStr = (json.title || "").trim();
             if (titleStr && !titleStr.includes("작업환경측정") && !titleStr.includes("일정표")) {
                 throw new Error(`연결된 시트 이름("${titleStr}")이 "${TARGET_SPREADSHEET_TITLE}"가 아닙니다.`);
+            }
+            if (Array.isArray(json.companies)) {
+                setCompanyListFromRows(json.companies);
             }
 
             applyParsedGoogleSheetResult(json.sheets, titleStr, json.url, isSheetConnected);
